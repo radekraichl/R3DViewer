@@ -1,4 +1,17 @@
+#pragma push_macro("_CRT_SECURE_NO_WARNINGS")
+#define _CRT_SECURE_NO_WARNINGS
 #include "raylib.h"
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable: 4267)
+#endif
+#define RAYGUI_IMPLEMENTATION
+#include "raygui.h"
+#undef RAYGUI_IMPLEMENTATION
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+#pragma pop_macro("_CRT_SECURE_NO_WARNINGS")
 #include "raymath.h"
 
 #include <algorithm>
@@ -14,15 +27,53 @@
 namespace
 {
 constexpr float ModelSize = 2.4f;
-constexpr float AmbientLightStrength = 0.4f;
-constexpr float DirectLightStrength = 1.0f - AmbientLightStrength;
+constexpr float ToolbarHeight = 52.0f;
 
 void FreeMeshData(Mesh& mesh)
 {
     MemFree(mesh.vertices);
     MemFree(mesh.normals);
-    MemFree(mesh.colors);
 }
+
+constexpr const char* LightingVertexShader = R"GLSL(#version 330
+in vec3 vertexPosition;
+in vec3 vertexNormal;
+
+uniform mat4 mvp;
+uniform mat4 matModel;
+
+out vec3 fragPosition;
+out vec3 fragNormal;
+
+void main()
+{
+    vec4 worldPosition = matModel * vec4(vertexPosition, 1.0);
+    fragPosition = worldPosition.xyz;
+    fragNormal = normalize(mat3(transpose(inverse(matModel))) * vertexNormal);
+    gl_Position = mvp * vec4(vertexPosition, 1.0);
+}
+)GLSL";
+
+constexpr const char* LightingFragmentShader = R"GLSL(#version 330
+in vec3 fragPosition;
+in vec3 fragNormal;
+
+uniform vec3 cameraPosition;
+uniform vec3 keyLightDirection;
+uniform vec4 colDiffuse;
+
+out vec4 finalColor;
+
+void main()
+{
+    vec3 normal = normalize(fragNormal);
+    vec3 viewDirection = normalize(cameraPosition - fragPosition);
+    float keyLight = max(dot(normal, normalize(keyLightDirection)), 0.0);
+    float cameraLight = max(dot(normal, viewDirection), 0.0);
+    float illumination = 0.40 + 0.35 * keyLight + 0.25 * cameraLight;
+    finalColor = vec4(colDiffuse.rgb * illumination, colDiffuse.a);
+}
+)GLSL";
 
 float ReadFloat(const char* data)
 {
@@ -70,8 +121,7 @@ Model LoadBinaryStl(const char* path, float& modelHeight)
     const unsigned int vertexDataSize = static_cast<unsigned int>(vertexCount * 3 * sizeof(float));
     mesh.vertices = static_cast<float*>(MemAlloc(vertexDataSize));
     mesh.normals = static_cast<float*>(MemAlloc(vertexDataSize));
-    mesh.colors = static_cast<unsigned char*>(MemAlloc(static_cast<unsigned int>(vertexCount * 4)));
-    if (mesh.vertices == nullptr || mesh.normals == nullptr || mesh.colors == nullptr)
+    if (mesh.vertices == nullptr || mesh.normals == nullptr)
     {
         TraceLog(LOG_ERROR, "Unable to allocate memory for STL mesh");
         FreeMeshData(mesh);
@@ -84,7 +134,6 @@ Model LoadBinaryStl(const char* path, float& modelHeight)
     Vector3 maximum = {-std::numeric_limits<float>::max(),
                        -std::numeric_limits<float>::max(),
                        -std::numeric_limits<float>::max()};
-    const Vector3 lightDirection = Vector3Normalize({-0.5f, 0.85f, -0.7f});
 
     std::array<char, 50> triangle{};
     for (std::uint32_t i = 0; i < triangleCount; ++i)
@@ -166,19 +215,6 @@ Model LoadBinaryStl(const char* path, float& modelHeight)
             }
         }
 
-        for (int vertex = 0; vertex < 3; ++vertex)
-        {
-            const std::size_t index = (static_cast<std::size_t>(i) * 3 + vertex) * 3;
-            const Vector3 vertexNormal = {mesh.normals[index], mesh.normals[index + 1],
-                                          mesh.normals[index + 2]};
-            const float diffuse = std::max(Vector3DotProduct(vertexNormal, lightDirection), 0.0f);
-            const float brightness = AmbientLightStrength + DirectLightStrength * diffuse;
-            const std::size_t colorIndex = (static_cast<std::size_t>(i) * 3 + vertex) * 4;
-            mesh.colors[colorIndex] = static_cast<unsigned char>(255.0f * brightness);
-            mesh.colors[colorIndex + 1] = static_cast<unsigned char>(238.0f * brightness);
-            mesh.colors[colorIndex + 2] = static_cast<unsigned char>(210.0f * brightness);
-            mesh.colors[colorIndex + 3] = 255;
-        }
     }
 
     const Vector3 center = { (minimum.x + maximum.x) * 0.5f, minimum.y,
@@ -210,6 +246,7 @@ Model LoadBinaryStl(const char* path, float& modelHeight)
 
 int main()
 {
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(1000, 700, "STL Viewer - 3D Benchy");
     SetTargetFPS(60);
 
@@ -222,6 +259,34 @@ int main()
         return 1;
     }
 
+    Shader lightingShader = LoadShaderFromMemory(LightingVertexShader, LightingFragmentShader);
+    if (!IsShaderValid(lightingShader))
+    {
+        UnloadModel(model);
+        CloseWindow();
+        return 1;
+    }
+
+    for (int i = 0; i < model.materialCount; ++i)
+    {
+        model.materials[i].shader = lightingShader;
+    }
+
+    const int cameraPositionLocation = GetShaderLocation(lightingShader, "cameraPosition");
+    const int keyLightDirectionLocation = GetShaderLocation(lightingShader, "keyLightDirection");
+    if (cameraPositionLocation < 0 || keyLightDirectionLocation < 0)
+    {
+        TraceLog(LOG_ERROR, "Lighting shader is missing a required uniform");
+        UnloadModel(model);
+        UnloadShader(lightingShader);
+        CloseWindow();
+        return 1;
+    }
+
+    const Vector3 keyLightDirection = Vector3Normalize({-0.5f, 0.85f, -0.7f});
+    SetShaderValue(lightingShader, keyLightDirectionLocation, &keyLightDirection,
+                   SHADER_UNIFORM_VEC3);
+
     Camera3D camera = {};
     camera.target = {0.0f, modelHeight * 0.5f, 0.0f};
     camera.up = {0.0f, 1.0f, 0.0f};
@@ -232,41 +297,115 @@ int main()
     float cameraDistance = Vector3Length(initialOffset);
     float cameraYaw = std::atan2(initialOffset.x, initialOffset.z);
     float cameraPitch = std::asin(initialOffset.y / cameraDistance);
+    camera.position = Vector3Add(camera.target, initialOffset);
+    bool showFloor = true;
+    bool cameraDragging = false;
+    bool cameraPanning = false;
+
+    GuiSetStyle(DEFAULT, TEXT_SIZE, 16);
 
     while (!WindowShouldClose())
     {
-        if (IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+        const Rectangle toolbarBounds = {0.0f, 0.0f, static_cast<float>(GetScreenWidth()),
+                                          ToolbarHeight};
+        const Rectangle floorControlBounds = {16.0f, 8.0f, 144.0f, 40.0f};
+        const Rectangle floorSwitchBounds = {104.0f, 14.0f, 48.0f, 24.0f};
+        const Vector2 mousePosition = GetMousePosition();
+        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+        {
+            cameraDragging = !CheckCollisionPointRec(mousePosition, toolbarBounds);
+            cameraPanning = false;
+            if (CheckCollisionPointRec(mousePosition, floorControlBounds))
+            {
+                showFloor = !showFloor;
+            }
+        }
+        if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))
+        {
+            cameraPanning = !CheckCollisionPointRec(mousePosition, toolbarBounds);
+            cameraDragging = false;
+        }
+        if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT))
+        {
+            cameraDragging = false;
+        }
+        if (IsMouseButtonReleased(MOUSE_BUTTON_RIGHT))
+        {
+            cameraPanning = false;
+        }
+
+        if (cameraDragging)
         {
             const Vector2 mouseDelta = GetMouseDelta();
             cameraYaw -= mouseDelta.x * 0.005f;
             cameraPitch = std::clamp(cameraPitch + mouseDelta.y * 0.005f, -1.45f, 1.45f);
         }
 
-        cameraDistance = std::clamp(cameraDistance * std::pow(0.9f, GetMouseWheelMove()),
-                                    1.5f, 10.0f);
+        if (cameraPanning)
+        {
+            const Vector2 mouseDelta = GetMouseDelta();
+            const Vector3 viewDirection = Vector3Normalize(
+                Vector3Subtract(camera.target, camera.position));
+            const Vector3 cameraRight = Vector3Normalize(
+                Vector3CrossProduct(viewDirection, camera.up));
+            const Vector3 cameraUp = Vector3Normalize(
+                Vector3CrossProduct(cameraRight, viewDirection));
+            const float screenHeight = static_cast<float>(std::max(GetScreenHeight(), 1));
+            const float panScale = 2.0f * cameraDistance *
+                                   std::tan(camera.fovy * DEG2RAD * 0.5f) / screenHeight;
+            const Vector3 pan = Vector3Add(
+                Vector3Scale(cameraRight, -mouseDelta.x * panScale),
+                Vector3Scale(cameraUp, mouseDelta.y * panScale));
+            camera.target = Vector3Add(camera.target, pan);
+        }
+
+        if (!CheckCollisionPointRec(mousePosition, toolbarBounds))
+        {
+            cameraDistance = std::clamp(cameraDistance * std::pow(0.9f, GetMouseWheelMove()),
+                                        1.5f, 10.0f);
+        }
         const float horizontalDistance = cameraDistance * std::cos(cameraPitch);
         camera.position = {
             camera.target.x + horizontalDistance * std::sin(cameraYaw),
             camera.target.y + cameraDistance * std::sin(cameraPitch),
             camera.target.z + horizontalDistance * std::cos(cameraYaw)
         };
+        SetShaderValue(lightingShader, cameraPositionLocation, &camera.position,
+                       SHADER_UNIFORM_VEC3);
 
         BeginDrawing();
         ClearBackground({28, 30, 36, 255});
 
         BeginMode3D(camera);
-        DrawGrid(10, 0.25f);
-        DrawCircle3D({0.0f, 0.006f, 0.0f}, 0.82f, {1.0f, 0.0f, 0.0f}, 90.0f,
-                     {8, 10, 14, 52});
-        DrawCircle3D({0.0f, 0.008f, 0.0f}, 0.58f, {1.0f, 0.0f, 0.0f}, 90.0f,
-                     {8, 10, 14, 36});
-        DrawModel(model, {0.0f, 0.0f, 0.0f}, 1.0f, WHITE);
+        if (showFloor)
+        {
+            DrawGrid(10, 0.25f);
+            DrawCircle3D({0.0f, 0.006f, 0.0f}, 0.82f, {1.0f, 0.0f, 0.0f}, 90.0f,
+                         {8, 10, 14, 52});
+            DrawCircle3D({0.0f, 0.008f, 0.0f}, 0.58f, {1.0f, 0.0f, 0.0f}, 90.0f,
+                         {8, 10, 14, 36});
+        }
+        DrawModel(model, {0.0f, 0.0f, 0.0f}, 1.0f, {255, 238, 210, 255});
         EndMode3D();
+
+        DrawRectangle(0, 0, GetScreenWidth(), static_cast<int>(ToolbarHeight),
+                      {34, 37, 44, 255});
+        DrawLine(0, static_cast<int>(ToolbarHeight) - 1, GetScreenWidth(),
+                 static_cast<int>(ToolbarHeight) - 1, {65, 69, 76, 255});
+        GuiLabel({20.0f, 12.0f, 78.0f, 28.0f}, "Podlaha");
+        DrawRectangleRounded(floorSwitchBounds, 1.0f, 8,
+                             showFloor ? Color{64, 160, 120, 255} : Color{90, 95, 105, 255});
+        const float knobCenterX = showFloor
+            ? floorSwitchBounds.x + floorSwitchBounds.width - floorSwitchBounds.height * 0.5f
+            : floorSwitchBounds.x + floorSwitchBounds.height * 0.5f;
+        DrawCircleV({knobCenterX, floorSwitchBounds.y + floorSwitchBounds.height * 0.5f},
+                    floorSwitchBounds.height * 0.42f, RAYWHITE);
 
         EndDrawing();
     }
 
     UnloadModel(model);
+    UnloadShader(lightingShader);
     CloseWindow();
     return 0;
 }

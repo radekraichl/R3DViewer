@@ -1,5 +1,6 @@
 /.vs/
 /x64/
 /STLViewer/x64/
+/vcpkg_installed/
 *.vcxproj.user
 vcpkg.json.bak

@@ -2,6 +2,8 @@
 
 #include "raylib.h"
 
+#include <filesystem>
+
 class StlModel
 {
 public:
@@ -11,7 +13,7 @@ public:
     StlModel(const StlModel&) = delete;
     StlModel& operator=(const StlModel&) = delete;
 
-    bool Load(const char* path);
+    bool Load(const std::filesystem::path& path);
     Model& GetModel();
     const Model& GetModel() const;
     float GetHeight() const;

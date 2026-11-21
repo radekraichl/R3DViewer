@@ -11,6 +11,24 @@ void DrawDuringWindowResize(void* context)
 {
     static_cast<ViewerApplication*>(context)->Draw();
 }
+
+std::filesystem::path PathFromUtf8(const char* utf8Path)
+{
+    std::u8string path;
+    for (const char character : std::string(utf8Path))
+    {
+        path.push_back(static_cast<char8_t>(static_cast<unsigned char>(character)));
+    }
+    return path;
+}
+}
+
+ViewerApplication::~ViewerApplication()
+{
+    if (modelColorDirty_)
+    {
+        settingsStore_.Save(settings_);
+    }
 }
 
 bool ViewerApplication::Initialize()
@@ -25,11 +43,12 @@ bool ViewerApplication::Initialize()
     settings_ = settingsStore_.Load();
     toolbar_.SetShowFloor(settings_.showFloor);
 
-    const std::string modelPath = std::string(GetApplicationDirectory()) + "3d_benchy.stl";
-    if (!model_.Load(modelPath.c_str()))
+    modelPath_ = std::string(GetApplicationDirectory()) + "3d_benchy.stl";
+    if (!model_.Load(modelPath_))
     {
         return false;
     }
+    window_.SetModelTitle(modelPath_);
 
     if (!lighting_.Initialize())
     {
@@ -46,18 +65,67 @@ bool ViewerApplication::ShouldClose() const
     return window_.ShouldClose();
 }
 
+void ViewerApplication::OpenModel(const std::filesystem::path& path)
+{
+    if (model_.Load(path))
+    {
+        modelPath_ = path;
+        lighting_.ApplyTo(model_.GetModel());
+        camera_.Initialize(model_.GetHeight());
+        window_.SetModelTitle(modelPath_);
+    }
+    else
+    {
+        window_.ShowErrorMessage(
+            L"Unable to load this file as a valid STL or 3MF model.");
+    }
+}
+
 void ViewerApplication::Update()
 {
     titleBarTheme_.Update();
-    const ToolbarUpdate toolbarUpdate = toolbar_.Update();
+    if (IsFileDropped())
+    {
+        const FilePathList droppedFiles = LoadDroppedFiles();
+        if (droppedFiles.count > 0 && droppedFiles.paths != nullptr)
+        {
+            OpenModel(PathFromUtf8(droppedFiles.paths[0]));
+        }
+        UnloadDroppedFiles(droppedFiles);
+    }
+
+    const ToolbarUpdate toolbarUpdate = toolbar_.Update(settings_.modelColor);
+    if (toolbarUpdate.openStlRequested)
+    {
+        std::filesystem::path selectedPath;
+        const StlFileDialogResult dialogResult = stlFileDialog_.Open(
+            window_.GetNativeHandle(), modelPath_.parent_path(), selectedPath);
+        if (dialogResult == StlFileDialogResult::Failed)
+        {
+            window_.ShowErrorMessage(L"Unable to open the STL file dialog.");
+        }
+        else if (dialogResult == StlFileDialogResult::Selected)
+        {
+            OpenModel(selectedPath);
+        }
+    }
+
     if (toolbarUpdate.floorChanged)
     {
         settings_.showFloor = toolbar_.ShouldDrawFloor();
-        settingsStore_.Save(settings_);
     }
+    modelColorDirty_ = modelColorDirty_ || toolbarUpdate.modelColorChanged;
     if (toolbarUpdate.resetViewRequested)
     {
         camera_.ResetView();
+    }
+    if (toolbarUpdate.floorChanged ||
+        (toolbarUpdate.colorPaletteClosed && modelColorDirty_))
+    {
+        if (settingsStore_.Save(settings_))
+        {
+            modelColorDirty_ = false;
+        }
     }
     camera_.Update(toolbarUpdate.pointerOverToolbar);
     lighting_.SetCameraPosition(camera_.GetCamera().position);
@@ -77,9 +145,9 @@ void ViewerApplication::Draw() const
         DrawCircle3D({0.0f, 0.008f, 0.0f}, 0.58f, {1.0f, 0.0f, 0.0f}, 90.0f,
                      {8, 10, 14, 36});
     }
-    DrawModel(model_.GetModel(), {0.0f, 0.0f, 0.0f}, 1.0f, {255, 238, 210, 255});
+    DrawModel(model_.GetModel(), {0.0f, 0.0f, 0.0f}, 1.0f, settings_.modelColor);
     EndMode3D();
 
-    toolbar_.Draw();
+    toolbar_.Draw(settings_.modelColor);
     EndDrawing();
 }

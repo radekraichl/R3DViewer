@@ -17,8 +17,12 @@ public:
     Model& GetModel();
     const Model& GetModel() const;
     float GetHeight() const;
+    Vector3 GetCenter() const;
+    float GetSize() const;
 
 private:
     Model model_{};
+    Vector3 center_{};
     float height_ = 0.0f;
+    float size_ = 0.0f;
 };

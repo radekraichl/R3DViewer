@@ -857,9 +857,13 @@ bool StlModel::Load(const std::filesystem::path& path)
         return false;
     }
 
+    const BoundingBox bounds = GetModelBoundingBox(loadedModel);
+    const Vector3 dimensions = Vector3Subtract(bounds.max, bounds.min);
     UnloadStlModel(model_);
     model_ = loadedModel;
+    center_ = Vector3Scale(Vector3Add(bounds.min, bounds.max), 0.5f);
     height_ = loadedHeight;
+    size_ = std::max({dimensions.x, dimensions.y, dimensions.z});
     return true;
 }
 
@@ -876,4 +880,14 @@ const Model& StlModel::GetModel() const
 float StlModel::GetHeight() const
 {
     return height_;
+}
+
+Vector3 StlModel::GetCenter() const
+{
+    return center_;
+}
+
+float StlModel::GetSize() const
+{
+    return size_;
 }

@@ -2,6 +2,7 @@
 
 #include "raylib.h"
 #include "raygui.h"
+#include "raymath.h"
 
 #include <string>
 
@@ -55,7 +56,7 @@ bool ViewerApplication::Initialize()
         return false;
     }
     lighting_.ApplyTo(model_.GetModel());
-    camera_.Initialize(model_.GetHeight());
+    camera_.Initialize(model_.GetCenter(), model_.GetSize());
     window_.SetResizeRenderCallback(DrawDuringWindowResize, this);
     return true;
 }
@@ -71,7 +72,7 @@ void ViewerApplication::OpenModel(const std::filesystem::path& path)
     {
         modelPath_ = path;
         lighting_.ApplyTo(model_.GetModel());
-        camera_.Initialize(model_.GetHeight());
+        camera_.SetTarget(model_.GetCenter(), model_.GetSize());
         window_.SetModelTitle(modelPath_);
     }
     else
@@ -145,6 +146,18 @@ void ViewerApplication::Draw() const
         DrawCircle3D({0.0f, 0.008f, 0.0f}, 0.58f, {1.0f, 0.0f, 0.0f}, 90.0f,
                      {8, 10, 14, 36});
     }
+    const Vector3 rotationTarget = model_.GetCenter();
+    const Vector3 horizontalAxis = camera_.GetHorizontalRotationAxis();
+    const Vector3 verticalAxis = camera_.GetVerticalRotationAxis();
+    constexpr float rotationAxisHalfLength = 1.6f;
+    DrawLine3D(
+        Vector3Subtract(rotationTarget, Vector3Scale(horizontalAxis, rotationAxisHalfLength)),
+        Vector3Add(rotationTarget, Vector3Scale(horizontalAxis, rotationAxisHalfLength)),
+        {75, 190, 255, 255});
+    DrawLine3D(
+        Vector3Subtract(rotationTarget, Vector3Scale(verticalAxis, rotationAxisHalfLength)),
+        Vector3Add(rotationTarget, Vector3Scale(verticalAxis, rotationAxisHalfLength)),
+        {255, 150, 75, 255});
     DrawModel(model_.GetModel(), {0.0f, 0.0f, 0.0f}, 1.0f, settings_.modelColor);
     EndMode3D();
 

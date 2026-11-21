@@ -93,6 +93,38 @@ bool ViewerWindow::ShouldClose() const
     return !initialized_ || WindowShouldClose();
 }
 
+void ViewerWindow::SetModelTitle(const std::filesystem::path& modelPath)
+{
+    if (!initialized_)
+    {
+        return;
+    }
+
+    const std::u8string fileName = modelPath.filename().u8string();
+    std::string title = "STL Viewer";
+    if (!fileName.empty())
+    {
+        title += " - ";
+        title.append(reinterpret_cast<const char*>(fileName.data()), fileName.size());
+    }
+    SetWindowTitle(title.c_str());
+}
+
+void ViewerWindow::ShowErrorMessage(const std::wstring& message)
+{
+    if (!initialized_)
+    {
+        return;
+    }
+    MessageBoxW(static_cast<HWND>(GetNativeHandle()),
+                message.c_str(), L"STL Viewer", MB_OK | MB_ICONERROR);
+}
+
+void* ViewerWindow::GetNativeHandle() const
+{
+    return initialized_ ? GetWindowHandle() : nullptr;
+}
+
 void ViewerWindow::SetResizeRenderCallback(ResizeRenderCallback callback, void* context)
 {
     if (!initialized_ || callback == nullptr || resizeHook_ != nullptr)

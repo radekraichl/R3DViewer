@@ -120,7 +120,7 @@ void ViewerApplication::Update()
         camera_.ResetView();
     }
     if (toolbarUpdate.floorChanged ||
-        (toolbarUpdate.colorPaletteClosed && modelColorDirty_))
+        toolbarUpdate.modelColorChanged)
     {
         if (settingsStore_.Save(settings_))
         {
@@ -148,6 +148,6 @@ void ViewerApplication::Draw() const
     DrawModel(model_.GetModel(), {0.0f, 0.0f, 0.0f}, 1.0f, settings_.modelColor);
     EndMode3D();
 
-    toolbar_.Draw(settings_.modelColor);
+    toolbar_.Draw();
     EndDrawing();
 }

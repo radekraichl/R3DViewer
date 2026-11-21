@@ -1,6 +1,8 @@
 #pragma once
 
+#include <filesystem>
 #include <memory>
+#include <string>
 
 struct WindowResizeHook;
 
@@ -17,6 +19,9 @@ public:
 
     bool Initialize();
     bool ShouldClose() const;
+    void SetModelTitle(const std::filesystem::path& modelPath);
+    void ShowErrorMessage(const std::wstring& message);
+    void* GetNativeHandle() const;
     void SetResizeRenderCallback(ResizeRenderCallback callback, void* context);
 
 private:

@@ -83,6 +83,7 @@ ViewerSettings SettingsStore::Load() const
     }
 
     bool invalidShowFloor = false;
+    bool invalidModelColor = false;
     std::string line;
     while (std::getline(file, line))
     {
@@ -93,23 +94,39 @@ ViewerSettings SettingsStore::Load() const
         }
 
         const std::size_t separator = line.find('=');
-        if (separator == std::string::npos || Trim(line.substr(0, separator)) != "showFloor")
+        if (separator == std::string::npos)
         {
             continue;
         }
 
+        const std::string key = Trim(line.substr(0, separator));
         const std::string value = Trim(line.substr(separator + 1));
-        if (value == "true" || value == "1")
+        if (key == "showFloor")
         {
-            settings.showFloor = true;
+            if (value == "true" || value == "1")
+                settings.showFloor = true;
+            else if (value == "false" || value == "0")
+                settings.showFloor = false;
+            else
+                invalidShowFloor = true;
         }
-        else if (value == "false" || value == "0")
+        else if (key == "modelColor")
         {
-            settings.showFloor = false;
-        }
-        else
-        {
-            invalidShowFloor = true;
+            unsigned int red = 0, green = 0, blue = 0, alpha = 0;
+            if (sscanf_s(value.c_str(), "%u,%u,%u,%u",
+                         &red, &green, &blue, &alpha) == 4 &&
+                red <= 255 && green <= 255 && blue <= 255 && alpha <= 255)
+            {
+                settings.modelColor = {
+                    static_cast<unsigned char>(red),
+                    static_cast<unsigned char>(green),
+                    static_cast<unsigned char>(blue),
+                    static_cast<unsigned char>(alpha)};
+            }
+            else
+            {
+                invalidModelColor = true;
+            }
         }
     }
 
@@ -118,7 +135,7 @@ ViewerSettings SettingsStore::Load() const
         TraceLog(LOG_WARNING, "Error while reading the STLViewer settings file");
         return ViewerSettings{};
     }
-    if (invalidShowFloor)
+    if (invalidShowFloor || invalidModelColor)
     {
         TraceLog(LOG_WARNING, "Invalid showFloor value; using the default setting");
         return ViewerSettings{};
@@ -142,7 +159,11 @@ bool SettingsStore::Save(const ViewerSettings& settings) const
         return false;
     }
 
-    file << "[Viewer]\nshowFloor=" << (settings.showFloor ? "true" : "false") << '\n';
+    file << "[Viewer]\nshowFloor=" << (settings.showFloor ? "true" : "false")
+         << "\nmodelColor=" << static_cast<unsigned int>(settings.modelColor.r)
+         << ',' << static_cast<unsigned int>(settings.modelColor.g)
+         << ',' << static_cast<unsigned int>(settings.modelColor.b)
+         << ',' << static_cast<unsigned int>(settings.modelColor.a) << '\n';
     file.close();
     if (!file)
     {

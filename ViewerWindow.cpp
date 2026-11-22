@@ -17,7 +17,7 @@
 
 namespace
 {
-constexpr wchar_t ResizeHookPropertyName[] = L"STLViewerResizeHook";
+constexpr wchar_t ResizeHookPropertyName[] = L"R3DViewerResizeHook";
 
 LRESULT CALLBACK ResizeWindowProcedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
 }
@@ -79,7 +79,7 @@ ViewerWindow::ViewerWindow() = default;
 bool ViewerWindow::Initialize()
 {
     SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-    InitWindow(1000, 700, "STL Viewer - 3D Benchy");
+    InitWindow(1000, 700, "R3DViewer - 3D Benchy");
     initialized_ = IsWindowReady();
     if (initialized_)
     {
@@ -101,7 +101,7 @@ void ViewerWindow::SetModelTitle(const std::filesystem::path& modelPath)
     }
 
     const std::u8string fileName = modelPath.filename().u8string();
-    std::string title = "STL Viewer";
+    std::string title = "R3DViewer";
     if (!fileName.empty())
     {
         title += " - ";
@@ -117,7 +117,7 @@ void ViewerWindow::ShowErrorMessage(const std::wstring& message)
         return;
     }
     MessageBoxW(static_cast<HWND>(GetNativeHandle()),
-                message.c_str(), L"STL Viewer", MB_OK | MB_ICONERROR);
+                message.c_str(), L"R3DViewer", MB_OK | MB_ICONERROR);
 }
 
 void* ViewerWindow::GetNativeHandle() const

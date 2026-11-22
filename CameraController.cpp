@@ -10,7 +10,8 @@ namespace
 constexpr float Pi = 3.14159265358979323846f;
 constexpr float TwoPi = Pi * 2.0f;
 constexpr float ResetAnimationDuration = 0.5f;
-constexpr float DefaultDistanceMultiplier = 2.05f;
+constexpr float DefaultDistanceMultiplier = 2.25f;
+constexpr float DefaultPanOffsetMultiplier = 0.025f;
 constexpr float MinCameraDistance = 1.5f;
 constexpr float MaxCameraDistance = 10.0f;
 constexpr float RotationSpeedPerPixel = TwoPi;
@@ -36,11 +37,13 @@ void CameraController::Initialize(const Vector3& modelCenter, float modelSize)
         modelSize_ * DefaultDistanceMultiplier,
         MinCameraDistance,
         MaxCameraDistance);
+    defaultPanOffset_ = {0.0f, -defaultCameraDistance_ * DefaultPanOffsetMultiplier};
     defaultCameraYaw_ = std::atan2(initialOffset.x, initialOffset.z);
     defaultCameraPitch_ = std::asin(initialOffset.y / initialDistance);
     cameraYaw_ = defaultCameraYaw_;
     cameraPitch_ = defaultCameraPitch_;
     cameraDistance_ = defaultCameraDistance_;
+    panOffset_ = defaultPanOffset_;
     initialized_ = true;
     UpdateCameraPose();
 }
@@ -62,11 +65,14 @@ void CameraController::SetTarget(const Vector3& target, float modelSize)
         modelSize_ * DefaultDistanceMultiplier,
         MinCameraDistance,
         MaxCameraDistance);
+    defaultPanOffset_ = {0.0f, -defaultCameraDistance_ * DefaultPanOffsetMultiplier};
     resetAnimationActive_ = false;
     cameraDragging_ = false;
     cameraPanning_ = false;
 
-    const Vector3 offset = Vector3Subtract(currentCameraPosition, orbitCenter_);
+    const Vector3 currentOrbitPosition =
+        Vector3Subtract(currentCameraPosition, currentTargetOffset);
+    const Vector3 offset = Vector3Subtract(currentOrbitPosition, orbitCenter_);
     const float distance = Vector3Length(offset);
     if (distance > 0.0001f)
     {
@@ -133,14 +139,16 @@ void CameraController::Update(bool pointerOverToolbar)
         cameraYaw_ = resetStartYaw_ + yawDelta * easedProgress;
         cameraPitch_ = resetStartPitch_ +
             (defaultCameraPitch_ - resetStartPitch_) * easedProgress;
-        panOffset_.x = resetStartPan_.x * (1.0f - easedProgress);
-        panOffset_.y = resetStartPan_.y * (1.0f - easedProgress);
+        panOffset_.x = resetStartPan_.x * (1.0f - easedProgress) +
+            defaultPanOffset_.x * easedProgress;
+        panOffset_.y = resetStartPan_.y * (1.0f - easedProgress) +
+            defaultPanOffset_.y * easedProgress;
         if (progress >= 1.0f)
         {
             cameraDistance_ = defaultCameraDistance_;
             cameraYaw_ = defaultCameraYaw_;
             cameraPitch_ = defaultCameraPitch_;
-            panOffset_ = {};
+            panOffset_ = defaultPanOffset_;
             resetAnimationActive_ = false;
         }
         UpdateCameraPose();
@@ -219,13 +227,12 @@ void CameraController::UpdateCameraPose()
         -cosYaw * sinPitch};
 
     camera_.up = cameraUp_;
-    camera_.target = Vector3Add(
-        orbitCenter_,
-        Vector3Add(
-            Vector3Scale(cameraRight_, panOffset_.x),
-            Vector3Scale(cameraUp_, panOffset_.y)));
+    const Vector3 panTranslation = Vector3Add(
+        Vector3Scale(cameraRight_, panOffset_.x),
+        Vector3Scale(cameraUp_, panOffset_.y));
+    camera_.target = Vector3Add(orbitCenter_, panTranslation);
     camera_.position = Vector3Add(
-        orbitCenter_, Vector3Scale(cameraBack, cameraDistance_));
+        camera_.target, Vector3Scale(cameraBack, cameraDistance_));
 }
 
 Camera3D CameraController::GetCamera() const

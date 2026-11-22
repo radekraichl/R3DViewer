@@ -28,6 +28,7 @@ private:
     float defaultCameraYaw_ = 0.0f;
     float defaultCameraPitch_ = 0.0f;
     Vector2 panOffset_{};
+    Vector2 defaultPanOffset_{};
     bool initialized_ = false;
     bool cameraDragging_ = false;
     bool cameraPanning_ = false;

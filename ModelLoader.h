@@ -4,14 +4,14 @@
 
 #include <filesystem>
 
-class StlModel
+class ModelLoader
 {
 public:
-    StlModel() = default;
-    ~StlModel();
+    ModelLoader() = default;
+    ~ModelLoader();
 
-    StlModel(const StlModel&) = delete;
-    StlModel& operator=(const StlModel&) = delete;
+    ModelLoader(const ModelLoader&) = delete;
+    ModelLoader& operator=(const ModelLoader&) = delete;
 
     bool Load(const std::filesystem::path& path);
     Model& GetModel();

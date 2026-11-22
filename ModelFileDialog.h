@@ -2,17 +2,17 @@
 
 #include <filesystem>
 
-enum class StlFileDialogResult
+enum class ModelFileDialogResult
 {
     Selected,
     Cancelled,
     Failed
 };
 
-class StlFileDialog
+class ModelFileDialog
 {
 public:
-    StlFileDialogResult Open(
+    ModelFileDialogResult Open(
         void* ownerWindow,
         const std::filesystem::path& initialDirectory,
         std::filesystem::path& selectedFile) const;

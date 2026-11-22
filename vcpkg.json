@@ -1,5 +1,5 @@
 {
-  "name": "stlviewer",
+  "name": "r3dviewer",
   "version-string": "0.1.0",
   "dependencies": [
     "raylib",

@@ -1,11 +1,10 @@
 #include "SettingsStore.h"
 
+#include "ApplicationPaths.h"
 #include "raylib.h"
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <memory>
 #include <string>
 #include <system_error>
 
@@ -23,20 +22,37 @@ std::string Trim(const std::string& value)
     return value.substr(first, last - first + 1);
 }
 
+bool ParseColor(const std::string& value, Color& color)
+{
+    unsigned int red = 0;
+    unsigned int green = 0;
+    unsigned int blue = 0;
+    unsigned int alpha = 0;
+    if (sscanf_s(value.c_str(), "%u,%u,%u,%u",
+                 &red, &green, &blue, &alpha) != 4 ||
+        red > 255 || green > 255 || blue > 255 || alpha > 255)
+    {
+        return false;
+    }
+
+    color = {
+        static_cast<unsigned char>(red),
+        static_cast<unsigned char>(green),
+        static_cast<unsigned char>(blue),
+        static_cast<unsigned char>(alpha)};
+    return true;
+}
+
 bool GetSettingsPath(std::filesystem::path& path)
 {
-    wchar_t* environmentValue = nullptr;
-    size_t valueLength = 0;
-    if (_wdupenv_s(&environmentValue, &valueLength, L"APPDATA") != 0 ||
-        environmentValue == nullptr || valueLength <= 1)
+    std::filesystem::path directory;
+    if (!ApplicationPaths::GetSettingsDirectory(directory))
     {
-        std::free(environmentValue);
         TraceLog(LOG_WARNING, "Unable to locate the Windows AppData directory");
         return false;
     }
 
-    const std::unique_ptr<wchar_t, decltype(&std::free)> appData(environmentValue, &std::free);
-    path = std::filesystem::path(appData.get()) / L"STLViewer" / L"settings.ini";
+    path = directory / L"settings.ini";
     return true;
 }
 
@@ -46,7 +62,7 @@ bool EnsureSettingsDirectory(const std::filesystem::path& path)
     std::filesystem::create_directories(path.parent_path(), error);
     if (error)
     {
-        TraceLog(LOG_WARNING, "Unable to create the STLViewer settings directory");
+        TraceLog(LOG_WARNING, "Unable to create the R3DViewer settings directory");
         return false;
     }
     return true;
@@ -63,27 +79,59 @@ ViewerSettings SettingsStore::Load() const
     }
 
     std::error_code error;
-    const bool fileExists = std::filesystem::exists(path, error);
+    bool fileExists = std::filesystem::exists(path, error);
     if (error)
     {
-        TraceLog(LOG_WARNING, "Unable to check whether the STLViewer settings file exists");
+        TraceLog(LOG_WARNING, "Unable to check whether the R3DViewer settings file exists");
         return settings;
     }
     if (!fileExists)
     {
-        Save(settings);
-        return settings;
+        std::filesystem::path legacyPath;
+        if (ApplicationPaths::GetLegacySettingsFilePath(legacyPath))
+        {
+            const bool legacyFileExists =
+                std::filesystem::exists(legacyPath, error);
+            if (error)
+            {
+                TraceLog(LOG_WARNING, "Unable to check for legacy viewer settings");
+                return settings;
+            }
+            if (legacyFileExists)
+            {
+                std::filesystem::copy_file(
+                    legacyPath, path,
+                    std::filesystem::copy_options::none, error);
+                if (error)
+                {
+                    TraceLog(LOG_WARNING, "Unable to migrate legacy viewer settings");
+                    path = legacyPath;
+                    fileExists = true;
+                }
+                else
+                {
+                    TraceLog(LOG_INFO, "Migrated viewer settings to R3DViewer");
+                    fileExists = true;
+                }
+            }
+        }
+        if (!fileExists)
+        {
+            Save(settings);
+            return settings;
+        }
     }
 
     std::ifstream file(path);
     if (!file)
     {
-        TraceLog(LOG_WARNING, "Unable to read the STLViewer settings file");
+        TraceLog(LOG_WARNING, "Unable to read the R3DViewer settings file");
         return settings;
     }
 
     bool invalidShowFloor = false;
     bool invalidModelColor = false;
+    bool invalidFloorColor = false;
     std::string line;
     while (std::getline(file, line))
     {
@@ -112,32 +160,26 @@ ViewerSettings SettingsStore::Load() const
         }
         else if (key == "modelColor")
         {
-            unsigned int red = 0, green = 0, blue = 0, alpha = 0;
-            if (sscanf_s(value.c_str(), "%u,%u,%u,%u",
-                         &red, &green, &blue, &alpha) == 4 &&
-                red <= 255 && green <= 255 && blue <= 255 && alpha <= 255)
-            {
-                settings.modelColor = {
-                    static_cast<unsigned char>(red),
-                    static_cast<unsigned char>(green),
-                    static_cast<unsigned char>(blue),
-                    static_cast<unsigned char>(alpha)};
-            }
-            else
-            {
-                invalidModelColor = true;
-            }
+            invalidModelColor = !ParseColor(value, settings.modelColor);
+        }
+        else if (key == "floorColor")
+        {
+            invalidFloorColor = !ParseColor(value, settings.floorColor);
+        }
+        else if (key == "lastModelPath")
+        {
+            settings.lastModelPath = value;
         }
     }
 
     if (file.bad())
     {
-        TraceLog(LOG_WARNING, "Error while reading the STLViewer settings file");
+        TraceLog(LOG_WARNING, "Error while reading the R3DViewer settings file");
         return ViewerSettings{};
     }
-    if (invalidShowFloor || invalidModelColor)
+    if (invalidShowFloor || invalidModelColor || invalidFloorColor)
     {
-        TraceLog(LOG_WARNING, "Invalid showFloor value; using the default setting");
+        TraceLog(LOG_WARNING, "Invalid viewer setting; using default settings");
         return ViewerSettings{};
     }
 
@@ -155,7 +197,7 @@ bool SettingsStore::Save(const ViewerSettings& settings) const
     std::ofstream file(path, std::ios::out | std::ios::trunc);
     if (!file)
     {
-        TraceLog(LOG_WARNING, "Unable to write the STLViewer settings file");
+        TraceLog(LOG_WARNING, "Unable to write the R3DViewer settings file");
         return false;
     }
 
@@ -163,11 +205,16 @@ bool SettingsStore::Save(const ViewerSettings& settings) const
          << "\nmodelColor=" << static_cast<unsigned int>(settings.modelColor.r)
          << ',' << static_cast<unsigned int>(settings.modelColor.g)
          << ',' << static_cast<unsigned int>(settings.modelColor.b)
-         << ',' << static_cast<unsigned int>(settings.modelColor.a) << '\n';
+         << ',' << static_cast<unsigned int>(settings.modelColor.a)
+         << "\nfloorColor=" << static_cast<unsigned int>(settings.floorColor.r)
+         << ',' << static_cast<unsigned int>(settings.floorColor.g)
+         << ',' << static_cast<unsigned int>(settings.floorColor.b)
+         << ',' << static_cast<unsigned int>(settings.floorColor.a)
+         << "\nlastModelPath=" << settings.lastModelPath << '\n';
     file.close();
     if (!file)
     {
-        TraceLog(LOG_WARNING, "Error while writing the STLViewer settings file");
+        TraceLog(LOG_WARNING, "Error while writing the R3DViewer settings file");
         return false;
     }
     return true;

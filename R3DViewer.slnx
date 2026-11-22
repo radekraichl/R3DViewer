@@ -3,5 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="STLViewer.vcxproj" Id="4d1cee2a-041f-4704-9dc0-38f069ea7089" />
+  <Project Path="R3DViewer.vcxproj" Id="4d1cee2a-041f-4704-9dc0-38f069ea7089" />
 </Solution>

@@ -3,13 +3,13 @@
 #include <windows.h>
 #include <commdlg.h>
 
-#include "StlFileDialog.h"
+#include "ModelFileDialog.h"
 
 #include <vector>
 
 #pragma comment(lib, "Comdlg32.lib")
 
-StlFileDialogResult StlFileDialog::Open(
+ModelFileDialogResult ModelFileDialog::Open(
     void* ownerWindow,
     const std::filesystem::path& initialDirectory,
     std::filesystem::path& selectedFile) const
@@ -35,10 +35,10 @@ StlFileDialogResult StlFileDialog::Open(
     if (GetOpenFileNameW(&dialog))
     {
         selectedFile = fileName.data();
-        return StlFileDialogResult::Selected;
+        return ModelFileDialogResult::Selected;
     }
 
     return CommDlgExtendedError() == 0
-        ? StlFileDialogResult::Cancelled
-        : StlFileDialogResult::Failed;
+        ? ModelFileDialogResult::Cancelled
+        : ModelFileDialogResult::Failed;
 }

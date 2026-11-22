@@ -4,6 +4,7 @@
   "dependencies": [
     "raylib",
     "raygui",
-    "lib3mf"
+    "lib3mf",
+    "opencascade"
   ]
 }

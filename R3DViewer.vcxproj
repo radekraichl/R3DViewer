@@ -148,6 +148,7 @@
     <ClCompile Include="ModelFileDialog.cpp" />
     <ClCompile Include="StlModelLoader.cpp" />
     <ClCompile Include="ThreeMfModelLoader.cpp" />
+    <ClCompile Include="StepModelLoader.cpp" />
     <ClCompile Include="Lighting.cpp" />
     <ClCompile Include="SettingsStore.cpp" />
     <ClCompile Include="ModelLoader.cpp" />

@@ -45,7 +45,8 @@ std::wstring Lowercase(std::wstring value)
 bool IsSupportedModelFile(const std::filesystem::path& path)
 {
     const std::wstring extension = Lowercase(path.extension().wstring());
-    return extension == L".stl" || extension == L".3mf";
+    return extension == L".stl" || extension == L".3mf" ||
+           extension == L".step" || extension == L".stp";
 }
 
 void DrawFloorGrid(const Color& color)
@@ -169,7 +170,7 @@ void ViewerApplication::OpenModel(const std::filesystem::path& path)
     else
     {
         window_.ShowErrorMessage(
-            L"Unable to load this file as a valid STL or 3MF model.");
+            L"Unable to load this file as a valid STL, 3MF or STEP model.");
     }
 }
 

@@ -46,6 +46,10 @@ bool ModelLoader::Load(const std::filesystem::path& path)
     {
         loadedModel = ModelLoaderInternal::LoadThreeMf(path, loadedHeight);
     }
+    else if (extension == L".step" || extension == L".stp")
+    {
+        loadedModel = ModelLoaderInternal::LoadStep(path, loadedHeight);
+    }
     else
     {
         loadedModel = ModelLoaderInternal::LoadStl(path, loadedHeight);

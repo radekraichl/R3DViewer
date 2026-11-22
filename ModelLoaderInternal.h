@@ -16,4 +16,5 @@ inline void FreeMeshData(Mesh& mesh)
 
 Model LoadStl(const std::filesystem::path& path, float& modelHeight);
 Model LoadThreeMf(const std::filesystem::path& path, float& modelHeight);
+Model LoadStep(const std::filesystem::path& path, float& modelHeight);
 }

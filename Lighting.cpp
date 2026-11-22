@@ -39,7 +39,7 @@ void main()
     vec3 viewDirection = normalize(cameraPosition - fragPosition);
     float keyLight = max(dot(normal, normalize(keyLightDirection)), 0.0);
     float cameraLight = max(dot(normal, viewDirection), 0.0);
-    float illumination = 0.40 + 0.35 * keyLight + 0.25 * cameraLight;
+    float illumination = 0.40 + 0.10 * keyLight + 0.50 * cameraLight;
     finalColor = vec4(colDiffuse.rgb * illumination, colDiffuse.a);
 }
 )GLSL";

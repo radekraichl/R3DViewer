@@ -3,6 +3,9 @@
 #include "ApplicationPaths.h"
 #include "raylib.h"
 
+#include <algorithm>
+#include <charconv>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -132,6 +135,7 @@ ViewerSettings SettingsStore::Load() const
     bool invalidShowFloor = false;
     bool invalidModelColor = false;
     bool invalidFloorColor = false;
+    bool invalidRecentFilesCount = false;
     std::string line;
     while (std::getline(file, line))
     {
@@ -170,6 +174,27 @@ ViewerSettings SettingsStore::Load() const
         {
             settings.lastModelPath = value;
         }
+        else if (key == "recentFilesCount")
+        {
+            std::size_t count = 0;
+            const char* const begin = value.data();
+            const char* const end = begin + value.size();
+            const auto [parsedEnd, errorCode] =
+                std::from_chars(begin, end, count);
+            if (errorCode != std::errc{} || parsedEnd != end ||
+                count > MAX_RECENT_FILES_COUNT)
+            {
+                invalidRecentFilesCount = true;
+            }
+            else
+            {
+                settings.recentFilesCount = count;
+            }
+        }
+        else if (key == "recentModelPath")
+        {
+            settings.recentModelPaths.push_back(value);
+        }
     }
 
     if (file.bad())
@@ -177,10 +202,16 @@ ViewerSettings SettingsStore::Load() const
         TraceLog(LOG_WARNING, "Error while reading the R3DViewer settings file");
         return ViewerSettings{};
     }
-    if (invalidShowFloor || invalidModelColor || invalidFloorColor)
+    if (invalidShowFloor || invalidModelColor || invalidFloorColor ||
+        invalidRecentFilesCount)
     {
         TraceLog(LOG_WARNING, "Invalid viewer setting; using default settings");
         return ViewerSettings{};
+    }
+
+    if (settings.recentModelPaths.size() > settings.recentFilesCount)
+    {
+        settings.recentModelPaths.resize(settings.recentFilesCount);
     }
 
     return settings;
@@ -210,7 +241,14 @@ bool SettingsStore::Save(const ViewerSettings& settings) const
          << ',' << static_cast<unsigned int>(settings.floorColor.g)
          << ',' << static_cast<unsigned int>(settings.floorColor.b)
          << ',' << static_cast<unsigned int>(settings.floorColor.a)
-         << "\nlastModelPath=" << settings.lastModelPath << '\n';
+         << "\nlastModelPath=" << settings.lastModelPath
+         << "\nrecentFilesCount=" << settings.recentFilesCount << '\n';
+    const std::size_t recentCount = std::min(
+        settings.recentModelPaths.size(), settings.recentFilesCount);
+    for (std::size_t index = 0; index < recentCount; ++index)
+    {
+        file << "recentModelPath=" << settings.recentModelPaths[index] << '\n';
+    }
     file.close();
     if (!file)
     {

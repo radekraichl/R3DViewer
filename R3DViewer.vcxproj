@@ -166,6 +166,7 @@
     <ClInclude Include="ModelLoader.h" />
     <ClInclude Include="ModelFileDialog.h" />
     <ClInclude Include="ViewerSettings.h" />
+    <ClInclude Include="ViewerConfig.h" />
     <ClInclude Include="ViewerApplication.h" />
     <ClInclude Include="ViewerToolbar.h" />
     <ClInclude Include="ViewerWindow.h" />
@@ -173,6 +174,12 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="3d_benchy.stl">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="font\JetBrainsMono-Regular.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="font\OFL.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

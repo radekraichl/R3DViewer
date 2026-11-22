@@ -2,6 +2,10 @@
 
 #include "raylib.h"
 
+#include <cstddef>
+#include <filesystem>
+#include <vector>
+
 struct ToolbarUpdate
 {
     bool pointerOverToolbar = false;
@@ -10,6 +14,7 @@ struct ToolbarUpdate
     bool openModelRequested = false;
     bool previousModelRequested = false;
     bool nextModelRequested = false;
+    int recentFileIndex = -1;
     bool modelColorChanged = false;
     bool floorColorChanged = false;
 };
@@ -17,10 +22,13 @@ struct ToolbarUpdate
 class ViewerToolbar
 {
 public:
+    static int GetMinimumWidth();
     ToolbarUpdate Update(Color& modelColor, Color& floorColor);
     void SetShowFloor(bool showFloor);
     void SetFloorControlEnabled(bool enabled);
     void SetModelNavigationState(bool hasPreviousModel, bool hasNextModel);
+    void SetRecentFiles(const std::vector<std::filesystem::path>& recentFiles);
+    void CloseRecentMenu();
     void Draw(const Color& modelColor, const Color& floorColor) const;
     bool ShouldDrawFloor() const;
 
@@ -36,6 +44,9 @@ private:
     Rectangle GetPreviousModelButtonBounds() const;
     Rectangle GetNextModelButtonBounds() const;
     Rectangle GetOpenButtonBounds() const;
+    Rectangle GetRecentButtonBounds() const;
+    Rectangle GetRecentMenuBounds() const;
+    Rectangle GetRecentFileBounds(std::size_t index) const;
     Rectangle GetModelColorButtonBounds() const;
     Rectangle GetFloorColorButtonBounds() const;
     Rectangle GetFloorControlBounds() const;
@@ -50,5 +61,7 @@ private:
     bool floorControlEnabled_ = true;
     bool hasPreviousModel_ = false;
     bool hasNextModel_ = false;
+    bool recentMenuOpen_ = false;
+    std::vector<std::filesystem::path> recentFiles_;
     ActivePalette activePalette_ = ActivePalette::None;
 };

@@ -1,8 +1,12 @@
 #pragma once
 
+#include "ViewerConfig.h"
+
 #include "raylib.h"
 
+#include <cstddef>
 #include <string>
+#include <vector>
 
 struct ViewerSettings
 {
@@ -10,4 +14,6 @@ struct ViewerSettings
     Color modelColor = {220, 220, 220, 255};
     Color floorColor = {48, 52, 60, 255};
     std::string lastModelPath;
+    std::size_t recentFilesCount = DEFAULT_RECENT_FILES_COUNT;
+    std::vector<std::string> recentModelPaths;
 };

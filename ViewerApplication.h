@@ -25,6 +25,8 @@ public:
 
 private:
     void RefreshModelFiles();
+    void RefreshRecentFiles();
+    void RemoveRecentModel(const std::filesystem::path& path);
     void RememberCurrentModel();
 
     ViewerWindow window_;
@@ -37,10 +39,12 @@ private:
     CameraController camera_;
     ViewerToolbar toolbar_;
     WindowsTitleBarTheme titleBarTheme_;
+    Font guiFont_{};
     std::vector<std::filesystem::path> modelFiles_;
     std::size_t currentModelIndex_ = 0;
     bool modelLoaded_ = false;
     bool hasPreviousModel_ = false;
     bool hasNextModel_ = false;
     bool settingsDirty_ = false;
+    bool guiFontLoaded_ = false;
 };

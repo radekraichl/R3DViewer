@@ -417,7 +417,8 @@ void ViewerApplication::Update()
 	}
 
 	const ToolbarUpdate toolbarUpdate =
-		toolbar_.Update(settings_.modelColor, settings_.floorColor);
+		toolbar_.Update(settings_.modelColor, settings_.floorColor,
+			settings_.lightingBrightness, settings_.lightingAmbient);
 	if (toolbarUpdate.recentFileIndex >= 0 &&
 		static_cast<std::size_t>(toolbarUpdate.recentFileIndex) <
 		settings_.recentModelPaths.size())
@@ -453,7 +454,8 @@ void ViewerApplication::Update()
 		settings_.showFloor = toolbar_.ShouldDrawFloor();
 	}
 	const bool settingsChanged = toolbarUpdate.floorChanged ||
-		toolbarUpdate.modelColorChanged || toolbarUpdate.floorColorChanged;
+		toolbarUpdate.modelColorChanged || toolbarUpdate.floorColorChanged ||
+		toolbarUpdate.lightingChanged;
 	settingsDirty_ = settingsDirty_ || settingsChanged;
 	if (toolbarUpdate.resetViewRequested)
 	{
@@ -467,7 +469,6 @@ void ViewerApplication::Update()
 		}
 	}
 	camera_.Update(toolbarUpdate.pointerOverToolbar);
-	lighting_.SetCameraPosition(camera_.GetCamera().position);
 }
 
 void ViewerApplication::Draw() const
@@ -475,7 +476,10 @@ void ViewerApplication::Draw() const
 	BeginDrawing();
 	ClearBackground({ 28, 30, 36, 255 });
 
-	BeginMode3D(camera_.GetCamera());
+	const Camera3D camera = camera_.GetCamera();
+	lighting_.SetCamera(camera);
+	lighting_.SetLevels(settings_.lightingBrightness, settings_.lightingAmbient);
+	BeginMode3D(camera);
 	if (!modelLoaded_ || toolbar_.ShouldDrawFloor())
 	{
 		DrawFloorGrid(settings_.floorColor);
@@ -486,6 +490,9 @@ void ViewerApplication::Draw() const
 	}
 	EndMode3D();
 
-	toolbar_.Draw(settings_.modelColor, settings_.floorColor);
+	const std::string filename = modelLoaded_ ? PathToUtf8(modelPath_.filename()) : std::string{};
+	toolbar_.DrawFilenameBar(filename.c_str());
+	toolbar_.Draw(settings_.modelColor, settings_.floorColor,
+		settings_.lightingBrightness, settings_.lightingAmbient);
 	EndDrawing();
 }

@@ -1,4 +1,5 @@
 #include "Lighting.h"
+#include "ViewerConfig.h"
 
 #include "raymath.h"
 
@@ -29,6 +30,9 @@ in vec3 fragNormal;
 
 uniform vec3 cameraPosition;
 uniform vec3 keyLightDirection;
+uniform float brightness;
+uniform float ambient;
+uniform float specularStrength;
 uniform vec4 colDiffuse;
 
 out vec4 finalColor;
@@ -37,10 +41,19 @@ void main()
 {
     vec3 normal = normalize(fragNormal);
     vec3 viewDirection = normalize(cameraPosition - fragPosition);
-    float keyLight = max(dot(normal, normalize(keyLightDirection)), 0.0);
+    vec3 keyDirection = normalize(keyLightDirection);
+    float keyLight = max(dot(normal, keyDirection), 0.0);
     float cameraLight = max(dot(normal, viewDirection), 0.0);
-    float illumination = 0.40 + 0.10 * keyLight + 0.50 * cameraLight;
-    finalColor = vec4(colDiffuse.rgb * illumination, colDiffuse.a);
+    float illumination = ambient + ((1.0 - ambient) / 0.65) *
+        (0.25 * keyLight + 0.40 * cameraLight);
+    float adjustedIllumination = brightness <= 1.0
+        ? illumination * brightness
+        : mix(illumination, 1.0, brightness - 1.0);
+    vec3 reflectedLight = reflect(-keyDirection, normal);
+    float highlight = specularStrength * keyLight *
+        pow(max(dot(reflectedLight, viewDirection), 0.0), 24.0);
+    vec3 shadedColor = colDiffuse.rgb * adjustedIllumination;
+    finalColor = vec4(mix(shadedColor, vec3(1.0), highlight), colDiffuse.a);
 }
 )GLSL";
 }
@@ -63,15 +76,18 @@ bool Lighting::Initialize()
 
     cameraPositionLocation_ = GetShaderLocation(shader_, "cameraPosition");
     keyLightDirectionLocation_ = GetShaderLocation(shader_, "keyLightDirection");
-    if (cameraPositionLocation_ < 0 || keyLightDirectionLocation_ < 0)
+    brightnessLocation_ = GetShaderLocation(shader_, "brightness");
+    ambientLocation_ = GetShaderLocation(shader_, "ambient");
+    const int specularStrengthLocation = GetShaderLocation(shader_, "specularStrength");
+    if (cameraPositionLocation_ < 0 || keyLightDirectionLocation_ < 0 ||
+        brightnessLocation_ < 0 || ambientLocation_ < 0 || specularStrengthLocation < 0)
     {
         TraceLog(LOG_ERROR, "Lighting shader is missing a required uniform");
         return false;
     }
 
-    const Vector3 keyLightDirection = Vector3Normalize({-0.5f, 0.85f, -0.7f});
-    SetShaderValue(shader_, keyLightDirectionLocation_, &keyLightDirection,
-                   SHADER_UNIFORM_VEC3);
+    static_assert(LIGHTING_SPECULAR_STRENGTH >= 0.0f && LIGHTING_SPECULAR_STRENGTH <= 1.0f);
+    SetShaderValue(shader_, specularStrengthLocation, &LIGHTING_SPECULAR_STRENGTH, SHADER_UNIFORM_FLOAT);
     return true;
 }
 
@@ -83,7 +99,20 @@ void Lighting::ApplyTo(Model& model) const
     }
 }
 
-void Lighting::SetCameraPosition(Vector3 position) const
+void Lighting::SetCamera(const Camera3D& camera) const
 {
-    SetShaderValue(shader_, cameraPositionLocation_, &position, SHADER_UNIFORM_VEC3);
+    const Vector3 back = Vector3Normalize(Vector3Subtract(camera.position, camera.target));
+    const Vector3 right = Vector3Normalize(Vector3CrossProduct(camera.up, back));
+    const Vector3 up = Vector3CrossProduct(back, right);
+    const Vector3 keyLightDirection = Vector3Normalize(
+        Vector3Add(back, Vector3Subtract(Vector3Scale(up, 0.6f), Vector3Scale(right, 0.5f))));
+
+    SetShaderValue(shader_, cameraPositionLocation_, &camera.position, SHADER_UNIFORM_VEC3);
+    SetShaderValue(shader_, keyLightDirectionLocation_, &keyLightDirection, SHADER_UNIFORM_VEC3);
+}
+
+void Lighting::SetLevels(float brightness, float ambient) const
+{
+    SetShaderValue(shader_, brightnessLocation_, &brightness, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(shader_, ambientLocation_, &ambient, SHADER_UNIFORM_FLOAT);
 }

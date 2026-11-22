@@ -59,6 +59,18 @@ bool GetSettingsPath(std::filesystem::path& path)
     return true;
 }
 
+float ParseLightingLevel(const std::string& value, float minimum, float maximum, float fallback)
+{
+    float level = 0.0f;
+    const char* const end = value.data() + value.size();
+    const auto [parsedEnd, error] = std::from_chars(value.data(), end, level);
+    if (error == std::errc{} && parsedEnd == end && level >= minimum && level <= maximum)
+    {
+        return level;
+    }
+    return fallback;
+}
+
 bool EnsureSettingsDirectory(const std::filesystem::path& path)
 {
     std::error_code error;
@@ -170,6 +182,16 @@ ViewerSettings SettingsStore::Load() const
         {
             invalidFloorColor = !ParseColor(value, settings.floorColor);
         }
+        else if (key == "lightingBrightness")
+        {
+            settings.lightingBrightness = ParseLightingLevel(value,
+                MIN_LIGHTING_BRIGHTNESS, MAX_LIGHTING_BRIGHTNESS, DEFAULT_LIGHTING_BRIGHTNESS);
+        }
+        else if (key == "lightingAmbient")
+        {
+            settings.lightingAmbient = ParseLightingLevel(value,
+                MIN_LIGHTING_AMBIENT, MAX_LIGHTING_AMBIENT, DEFAULT_LIGHTING_AMBIENT);
+        }
         else if (key == "lastModelPath")
         {
             settings.lastModelPath = value;
@@ -241,6 +263,8 @@ bool SettingsStore::Save(const ViewerSettings& settings) const
          << ',' << static_cast<unsigned int>(settings.floorColor.g)
          << ',' << static_cast<unsigned int>(settings.floorColor.b)
          << ',' << static_cast<unsigned int>(settings.floorColor.a)
+         << "\nlightingBrightness=" << settings.lightingBrightness
+         << "\nlightingAmbient=" << settings.lightingAmbient
          << "\nlastModelPath=" << settings.lastModelPath
          << "\nrecentFilesCount=" << settings.recentFilesCount << '\n';
     const std::size_t recentCount = std::min(

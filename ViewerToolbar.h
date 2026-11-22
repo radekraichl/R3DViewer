@@ -17,25 +17,30 @@ struct ToolbarUpdate
     int recentFileIndex = -1;
     bool modelColorChanged = false;
     bool floorColorChanged = false;
+    bool lightingChanged = false;
 };
 
 class ViewerToolbar
 {
 public:
     static int GetMinimumWidth();
-    ToolbarUpdate Update(Color& modelColor, Color& floorColor);
+    ToolbarUpdate Update(Color& modelColor, Color& floorColor,
+        float& lightingBrightness, float& lightingAmbient);
     void SetShowFloor(bool showFloor);
     void SetFloorControlEnabled(bool enabled);
     void SetModelNavigationState(bool hasPreviousModel, bool hasNextModel);
     void SetRecentFiles(const std::vector<std::filesystem::path>& recentFiles);
     void CloseRecentMenu();
-    void Draw(const Color& modelColor, const Color& floorColor) const;
+    void Draw(const Color& modelColor, const Color& floorColor,
+        float lightingBrightness, float lightingAmbient) const;
+    void DrawFilenameBar(const char* filename) const;
     bool ShouldDrawFloor() const;
 
 private:
-    enum class ActivePalette
+    enum class ActivePopup
     {
         None,
+        Lighting,
         Model,
         Floor
     };
@@ -48,6 +53,10 @@ private:
     Rectangle GetRecentMenuBounds() const;
     Rectangle GetRecentFileBounds(std::size_t index) const;
     Rectangle GetModelColorButtonBounds() const;
+    Rectangle GetLightingButtonBounds() const;
+    Rectangle GetLightingPopupBounds() const;
+    Rectangle GetLightingSliderBounds(int row) const;
+    Rectangle GetLightingResetButtonBounds() const;
     Rectangle GetFloorColorButtonBounds() const;
     Rectangle GetFloorControlBounds() const;
     Rectangle GetFloorSwitchBounds() const;
@@ -62,6 +71,7 @@ private:
     bool hasPreviousModel_ = false;
     bool hasNextModel_ = false;
     bool recentMenuOpen_ = false;
+    int draggedLightingSlider_ = -1;
     std::vector<std::filesystem::path> recentFiles_;
-    ActivePalette activePalette_ = ActivePalette::None;
+    ActivePopup activePopup_ = ActivePopup::None;
 };

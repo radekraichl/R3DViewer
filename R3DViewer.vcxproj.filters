@@ -24,6 +24,9 @@
     <ClCompile Include="StlModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
+    <ClCompile Include="ObjModelLoader.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
     <ClCompile Include="ThreeMfModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>

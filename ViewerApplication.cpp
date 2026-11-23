@@ -56,7 +56,7 @@ namespace
 	{
 		const std::wstring extension = Lowercase(path.extension().wstring());
 		return extension == L".stl" || extension == L".3mf" ||
-			extension == L".step" || extension == L".stp";
+			extension == L".step" || extension == L".stp" || extension == L".obj";
 	}
 
 	std::vector<int> BuildFontCodepoints()
@@ -223,7 +223,7 @@ void ViewerApplication::OpenModel(const std::filesystem::path& path)
 	else
 	{
 		window_.ShowErrorMessage(
-			L"Unable to load this file as a valid STL, 3MF or STEP model.");
+			L"Unable to load this file as a valid STL, 3MF, STEP or OBJ model.");
 		RemoveRecentModel(path);
 	}
 }

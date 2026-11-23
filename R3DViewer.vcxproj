@@ -147,6 +147,7 @@
     <ClCompile Include="CameraController.cpp" />
     <ClCompile Include="ModelFileDialog.cpp" />
     <ClCompile Include="StlModelLoader.cpp" />
+    <ClCompile Include="ObjModelLoader.cpp" />
     <ClCompile Include="ThreeMfModelLoader.cpp" />
     <ClCompile Include="StepModelLoader.cpp" />
     <ClCompile Include="Lighting.cpp" />

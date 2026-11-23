@@ -50,6 +50,10 @@ bool ModelLoader::Load(const std::filesystem::path& path)
     {
         loadedModel = ModelLoaderInternal::LoadStep(path, loadedHeight);
     }
+    else if (extension == L".obj")
+    {
+        loadedModel = ModelLoaderInternal::LoadObj(path, loadedHeight);
+    }
     else
     {
         loadedModel = ModelLoaderInternal::LoadStl(path, loadedHeight);

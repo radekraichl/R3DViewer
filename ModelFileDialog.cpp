@@ -17,10 +17,11 @@ ModelFileDialogResult ModelFileDialog::Open(
     std::vector<wchar_t> fileName(32768, L'\0');
     const std::wstring startingDirectory = initialDirectory.wstring();
     constexpr wchar_t fileFilter[] =
-        L"Supported 3D models (*.stl;*.3mf;*.step;*.stp)\0*.stl;*.3mf;*.step;*.stp\0"
+        L"Supported 3D models (*.stl;*.3mf;*.step;*.stp;*.obj)\0*.stl;*.3mf;*.step;*.stp;*.obj\0"
         L"STL files (*.stl)\0*.stl\0"
         L"3MF files (*.3mf)\0*.3mf\0"
-        L"STEP files (*.step;*.stp)\0*.step;*.stp\0\0";
+        L"STEP files (*.step;*.stp)\0*.step;*.stp\0"
+        L"OBJ files (*.obj)\0*.obj\0\0";
 
     OPENFILENAMEW dialog{};
     dialog.lStructSize = sizeof(dialog);

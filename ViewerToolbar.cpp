@@ -96,7 +96,7 @@ namespace
 		const Color buttonColor = !enabled ? Color{ 52, 52, 52, 255 }
 			: active ? Color{ 105, 105, 105, 255 }
 			: hovered ? Color{ 88, 88, 88, 255 }
-			: Color{ 68, 68, 68, 255 };
+		: Color{ 68, 68, 68, 255 };
 		DrawRectangleRounded(bounds, 0.18f, 8, buttonColor);
 		const Color textColor = enabled ? RAYWHITE : Color{ 156, 156, 156, 255 };
 		DrawGuiText(text,
@@ -383,19 +383,19 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
 		DrawRectangleRounded(popup, 0.12f, 8, { 34, 37, 44, 255 });
 		const auto drawSlider = [&](int row, const char* label, const std::string& readout,
 			float value, float minimum, float maximum)
-		{
-			const Rectangle slider = GetLightingSliderBounds(row);
-			const float labelY = slider.y - 22.0f;
-			DrawGuiText(label, { slider.x, labelY }, RAYWHITE);
-			DrawGuiText(readout.c_str(),
-				{ slider.x + slider.width - MeasureGuiText(readout.c_str()), labelY }, RAYWHITE);
-			const float centerY = slider.y + slider.height * 0.5f;
-			DrawRectangleRec({ slider.x, centerY - 2.0f, slider.width, 4.0f }, { 90, 90, 90, 255 });
-			DrawRectangleRec({ slider.x + slider.width * 0.5f - 1.0f, centerY - 5.0f, 2.0f, 10.0f },
-				{ 150, 150, 150, 255 });
-			const float amount = (value - minimum) / (maximum - minimum);
-			DrawCircleV({ slider.x + slider.width * amount, centerY }, 7.0f, RAYWHITE);
-		};
+			{
+				const Rectangle slider = GetLightingSliderBounds(row);
+				const float labelY = slider.y - 22.0f;
+				DrawGuiText(label, { slider.x, labelY }, RAYWHITE);
+				DrawGuiText(readout.c_str(),
+					{ slider.x + slider.width - MeasureGuiText(readout.c_str()), labelY }, RAYWHITE);
+				const float centerY = slider.y + slider.height * 0.5f;
+				DrawRectangleRec({ slider.x, centerY - 2.0f, slider.width, 4.0f }, { 90, 90, 90, 255 });
+				DrawRectangleRec({ slider.x + slider.width * 0.5f - 1.0f, centerY - 5.0f, 2.0f, 10.0f },
+					{ 150, 150, 150, 255 });
+				const float amount = (value - minimum) / (maximum - minimum);
+				DrawCircleV({ slider.x + slider.width * amount, centerY }, 7.0f, RAYWHITE);
+			};
 		const std::string brightness = std::to_string(std::lround(lightingBrightness * 100.0f)) + "%";
 		const long shadowOffset = std::lround((lightingAmbient - DEFAULT_LIGHTING_AMBIENT) * 100.0f);
 		const std::string shadows = (shadowOffset > 0 ? "+" : "") + std::to_string(shadowOffset);

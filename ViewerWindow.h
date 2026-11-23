@@ -9,22 +9,22 @@ struct WindowResizeHook;
 class ViewerWindow
 {
 public:
-    using ResizeRenderCallback = void (*)(void*);
+	using ResizeRenderCallback = void (*)(void*);
 
-    ViewerWindow();
-    ~ViewerWindow();
+	ViewerWindow();
+	~ViewerWindow();
 
-    ViewerWindow(const ViewerWindow&) = delete;
-    ViewerWindow& operator=(const ViewerWindow&) = delete;
+	ViewerWindow(const ViewerWindow&) = delete;
+	ViewerWindow& operator=(const ViewerWindow&) = delete;
 
-    bool Initialize();
-    bool ShouldClose() const;
-    void SetModelTitle(const std::filesystem::path& modelPath);
-    void ShowErrorMessage(const std::wstring& message);
-    void* GetNativeHandle() const;
-    void SetResizeRenderCallback(ResizeRenderCallback callback, void* context);
+	bool Initialize();
+	bool ShouldClose() const;
+	void SetModelTitle(const std::filesystem::path& modelPath);
+	void ShowErrorMessage(const std::wstring& message);
+	void* GetNativeHandle() const;
+	void SetResizeRenderCallback(ResizeRenderCallback callback, void* context);
 
 private:
-    bool initialized_ = false;
-    std::unique_ptr<WindowResizeHook> resizeHook_;
+	bool initialized_ = false;
+	std::unique_ptr<WindowResizeHook> resizeHook_;
 };

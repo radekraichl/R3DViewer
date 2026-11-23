@@ -5,7 +5,7 @@
 
 namespace
 {
-constexpr const char* LightingVertexShader = R"GLSL(#version 330
+	constexpr const char* LightingVertexShader = R"GLSL(#version 330
 in vec3 vertexPosition;
 in vec3 vertexNormal;
 
@@ -24,7 +24,7 @@ void main()
 }
 )GLSL";
 
-constexpr const char* LightingFragmentShader = R"GLSL(#version 330
+	constexpr const char* LightingFragmentShader = R"GLSL(#version 330
 in vec3 fragPosition;
 in vec3 fragNormal;
 
@@ -60,59 +60,59 @@ void main()
 
 Lighting::~Lighting()
 {
-    if (IsShaderValid(shader_))
-    {
-        UnloadShader(shader_);
-    }
+	if (IsShaderValid(shader_))
+	{
+		UnloadShader(shader_);
+	}
 }
 
 bool Lighting::Initialize()
 {
-    shader_ = LoadShaderFromMemory(LightingVertexShader, LightingFragmentShader);
-    if (!IsShaderValid(shader_))
-    {
-        return false;
-    }
+	shader_ = LoadShaderFromMemory(LightingVertexShader, LightingFragmentShader);
+	if (!IsShaderValid(shader_))
+	{
+		return false;
+	}
 
-    cameraPositionLocation_ = GetShaderLocation(shader_, "cameraPosition");
-    keyLightDirectionLocation_ = GetShaderLocation(shader_, "keyLightDirection");
-    brightnessLocation_ = GetShaderLocation(shader_, "brightness");
-    ambientLocation_ = GetShaderLocation(shader_, "ambient");
-    const int specularStrengthLocation = GetShaderLocation(shader_, "specularStrength");
-    if (cameraPositionLocation_ < 0 || keyLightDirectionLocation_ < 0 ||
-        brightnessLocation_ < 0 || ambientLocation_ < 0 || specularStrengthLocation < 0)
-    {
-        TraceLog(LOG_ERROR, "Lighting shader is missing a required uniform");
-        return false;
-    }
+	cameraPositionLocation_ = GetShaderLocation(shader_, "cameraPosition");
+	keyLightDirectionLocation_ = GetShaderLocation(shader_, "keyLightDirection");
+	brightnessLocation_ = GetShaderLocation(shader_, "brightness");
+	ambientLocation_ = GetShaderLocation(shader_, "ambient");
+	const int specularStrengthLocation = GetShaderLocation(shader_, "specularStrength");
+	if (cameraPositionLocation_ < 0 || keyLightDirectionLocation_ < 0 ||
+		brightnessLocation_ < 0 || ambientLocation_ < 0 || specularStrengthLocation < 0)
+	{
+		TraceLog(LOG_ERROR, "Lighting shader is missing a required uniform");
+		return false;
+	}
 
-    static_assert(LIGHTING_SPECULAR_STRENGTH >= 0.0f && LIGHTING_SPECULAR_STRENGTH <= 1.0f);
-    SetShaderValue(shader_, specularStrengthLocation, &LIGHTING_SPECULAR_STRENGTH, SHADER_UNIFORM_FLOAT);
-    return true;
+	static_assert(LIGHTING_SPECULAR_STRENGTH >= 0.0f && LIGHTING_SPECULAR_STRENGTH <= 1.0f);
+	SetShaderValue(shader_, specularStrengthLocation, &LIGHTING_SPECULAR_STRENGTH, SHADER_UNIFORM_FLOAT);
+	return true;
 }
 
 void Lighting::ApplyTo(Model& model) const
 {
-    for (int i = 0; i < model.materialCount; ++i)
-    {
-        model.materials[i].shader = shader_;
-    }
+	for (int i = 0; i < model.materialCount; ++i)
+	{
+		model.materials[i].shader = shader_;
+	}
 }
 
 void Lighting::SetCamera(const Camera3D& camera) const
 {
-    const Vector3 back = Vector3Normalize(Vector3Subtract(camera.position, camera.target));
-    const Vector3 right = Vector3Normalize(Vector3CrossProduct(camera.up, back));
-    const Vector3 up = Vector3CrossProduct(back, right);
-    const Vector3 keyLightDirection = Vector3Normalize(
-        Vector3Add(back, Vector3Subtract(Vector3Scale(up, 0.6f), Vector3Scale(right, 0.5f))));
+	const Vector3 back = Vector3Normalize(Vector3Subtract(camera.position, camera.target));
+	const Vector3 right = Vector3Normalize(Vector3CrossProduct(camera.up, back));
+	const Vector3 up = Vector3CrossProduct(back, right);
+	const Vector3 keyLightDirection = Vector3Normalize(
+		Vector3Add(back, Vector3Subtract(Vector3Scale(up, 0.6f), Vector3Scale(right, 0.5f))));
 
-    SetShaderValue(shader_, cameraPositionLocation_, &camera.position, SHADER_UNIFORM_VEC3);
-    SetShaderValue(shader_, keyLightDirectionLocation_, &keyLightDirection, SHADER_UNIFORM_VEC3);
+	SetShaderValue(shader_, cameraPositionLocation_, &camera.position, SHADER_UNIFORM_VEC3);
+	SetShaderValue(shader_, keyLightDirectionLocation_, &keyLightDirection, SHADER_UNIFORM_VEC3);
 }
 
 void Lighting::SetLevels(float brightness, float ambient) const
 {
-    SetShaderValue(shader_, brightnessLocation_, &brightness, SHADER_UNIFORM_FLOAT);
-    SetShaderValue(shader_, ambientLocation_, &ambient, SHADER_UNIFORM_FLOAT);
+	SetShaderValue(shader_, brightnessLocation_, &brightness, SHADER_UNIFORM_FLOAT);
+	SetShaderValue(shader_, ambientLocation_, &ambient, SHADER_UNIFORM_FLOAT);
 }

@@ -1,7 +1,7 @@
 #pragma once
 
-#include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 
 struct WindowResizeHook;
@@ -17,9 +17,8 @@ public:
 	ViewerWindow(const ViewerWindow&) = delete;
 	ViewerWindow& operator=(const ViewerWindow&) = delete;
 
-	bool Initialize();
+	bool Initialize(int width, int height, std::optional<int> x, std::optional<int> y);
 	bool ShouldClose() const;
-	void SetModelTitle(const std::filesystem::path& modelPath);
 	void ShowErrorMessage(const std::wstring& message);
 	void* GetNativeHandle() const;
 	void SetResizeRenderCallback(ResizeRenderCallback callback, void* context);

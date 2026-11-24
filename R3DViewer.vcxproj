@@ -149,6 +149,7 @@
     <ClCompile Include="StlModelLoader.cpp" />
     <ClCompile Include="ObjModelLoader.cpp" />
     <ClCompile Include="ThreeMfModelLoader.cpp" />
+    <ClCompile Include="MeshCache.cpp" />
     <ClCompile Include="StepModelLoader.cpp" />
     <ClCompile Include="Lighting.cpp" />
     <ClCompile Include="SettingsStore.cpp" />

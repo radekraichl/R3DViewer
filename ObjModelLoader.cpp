@@ -324,13 +324,17 @@ namespace
 		return true;
 	}
 
-	Model BuildModel(const ObjData& data, float& modelHeight)
+	Mesh BuildModel(const ObjData& data, float& modelHeight, std::stop_token stopToken)
 	{
 		Point minimum = data.positions[data.triangles.front().corners.front().vertex];
 		Point maximum = minimum;
 		std::map<std::pair<std::size_t, std::size_t>, Point> smoothNormals;
 		for (const Triangle& triangle : data.triangles)
 		{
+			if (stopToken.stop_requested())
+			{
+				return {};
+			}
 			for (const Corner& corner : triangle.corners)
 			{
 				const Point& position = data.positions[corner.vertex];
@@ -358,6 +362,10 @@ namespace
 		{
 			for (const Triangle& triangle : data.triangles)
 			{
+				if (stopToken.stop_requested())
+				{
+					return {};
+				}
 				if (triangle.smoothingGroup == 0)
 				{
 					continue;
@@ -394,6 +402,11 @@ namespace
 		std::size_t index = 0;
 		for (const Triangle& triangle : data.triangles)
 		{
+			if (stopToken.stop_requested())
+			{
+				ModelLoaderInternal::FreeMeshData(mesh);
+				return {};
+			}
 			for (const Corner& corner : triangle.corners)
 			{
 				const Point& position = data.positions[corner.vertex];
@@ -416,12 +429,12 @@ namespace
 		}
 		modelHeight = static_cast<float>(((maximum[1] - minimum[1]) / size) *
 			ModelLoaderInternal::ModelSize);
-		UploadMesh(&mesh, false);
-		return LoadModelFromMesh(mesh);
+		return mesh;
 	}
 }
 
-Model ModelLoaderInternal::LoadObj(const std::filesystem::path& path, float& modelHeight)
+Mesh ModelLoaderInternal::LoadObj(const std::filesystem::path& path, float& modelHeight,
+	std::stop_token stopToken)
 {
 	std::ifstream file(path);
 	ObjData data;
@@ -430,6 +443,10 @@ Model ModelLoaderInternal::LoadObj(const std::filesystem::path& path, float& mod
 	std::size_t lineNumber = 0;
 	while (std::getline(file, line))
 	{
+		if (stopToken.stop_requested())
+		{
+			return {};
+		}
 		++lineNumber;
 		std::string_view text = line;
 		if (lineNumber == 1 && text.starts_with("\xEF\xBB\xBF"))
@@ -465,5 +482,5 @@ Model ModelLoaderInternal::LoadObj(const std::filesystem::path& path, float& mod
 		TraceLog(LOG_WARNING, "Unable to read OBJ mesh geometry");
 		return {};
 	}
-	return BuildModel(data, modelHeight);
+	return BuildModel(data, modelHeight, stopToken);
 }

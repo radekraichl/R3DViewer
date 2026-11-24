@@ -3,15 +3,11 @@
 int main(int argc, char** argv)
 {
 	ViewerApplication application;
-	if (!application.Initialize())
+	const std::filesystem::path startupPath = argc > 1 ? argv[1] : "";
+	if (!application.Initialize(startupPath))
 	{
 		return 1;
 	}
-	if (argc > 1)
-	{
-		application.OpenModel(std::filesystem::path(argv[1]));
-	}
-
 	while (!application.ShouldClose())
 	{
 		application.Update();

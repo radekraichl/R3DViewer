@@ -1,10 +1,12 @@
 #include "ViewerApplication.h"
+#include "ModelLoaderInternal.h"
 #include "ViewerConfig.h"
 
 #include "raylib.h"
 #include "raygui.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cwctype>
 #include <string>
 #include <string_view>
@@ -94,6 +96,8 @@ namespace
 
 ViewerApplication::~ViewerApplication()
 {
+	pendingModelStop_.request_stop();
+	RememberWindowGeometry();
 	if (settingsDirty_)
 	{
 		settingsStore_.Save(settings_);
@@ -104,13 +108,14 @@ ViewerApplication::~ViewerApplication()
 	}
 }
 
-bool ViewerApplication::Initialize()
+bool ViewerApplication::Initialize(const std::filesystem::path& startupPath)
 {
-	if (!window_.Initialize())
+	settings_ = settingsStore_.Load();
+	if (!window_.Initialize(std::max(settings_.windowWidth, 1),
+		std::max(settings_.windowHeight, MIN_WINDOW_HEIGHT), settings_.windowX, settings_.windowY))
 	{
 		return false;
 	}
-	SetWindowMinSize(ViewerToolbar::GetMinimumWidth(), 1);
 
 	const std::filesystem::path fontPath =
 		PathFromUtf8(GetApplicationDirectory()) / "font" /
@@ -134,28 +139,48 @@ bool ViewerApplication::Initialize()
 	GuiSetStyle(DEFAULT, TEXT_SIZE, GUI_FONT_SIZE);
 	GuiSetStyle(DEFAULT, TEXT_SPACING, 0);
 
-	titleBarTheme_.Initialize();
-	settings_ = settingsStore_.Load();
-	modelPath_ = std::string(GetApplicationDirectory()) + "3d_benchy.stl";
+	const int minimumWidth = ViewerToolbar::GetMinimumWidth();
+	SetWindowMinSize(minimumWidth, MIN_WINDOW_HEIGHT);
+	if (GetScreenWidth() < minimumWidth)
+	{
+		SetWindowSize(minimumWidth, GetScreenHeight());
+	}
 
+	titleBarTheme_.Initialize();
+	ModelLoaderInternal::TrimGeometryCache();
+	RefreshRecentFiles();
+	toolbar_.SetShowFloor(true);
+	toolbar_.SetFloorControlEnabled(false);
+	if (!lighting_.Initialize())
+	{
+		return false;
+	}
+	window_.SetResizeRenderCallback(DrawDuringWindowResize, this);
+	if (startupPath.empty())
+	{
+		StartInitialModelLoad();
+	}
+	else
+	{
+		StartModelLoad(startupPath, LoadSource::StartupArgument);
+	}
+	return true;
+}
+
+void ViewerApplication::StartInitialModelLoad()
+{
 	if (!settings_.lastModelPath.empty())
 	{
 		const std::filesystem::path lastModelPath =
 			PathFromUtf8(settings_.lastModelPath);
-		if (lastModelPath.lexically_normal() != modelPath_.lexically_normal())
+		const auto defaultPath = PathFromUtf8(GetApplicationDirectory()) / "3d_benchy.stl";
+		if (lastModelPath.lexically_normal() != defaultPath.lexically_normal())
 		{
 			std::error_code error;
 			if (std::filesystem::is_regular_file(lastModelPath, error))
 			{
-				if (model_.Load(lastModelPath))
-				{
-					modelPath_ = lastModelPath;
-					modelLoaded_ = true;
-				}
-				else
-				{
-					TraceLog(LOG_WARNING, "Unable to load the last opened model");
-				}
+				StartModelLoad(lastModelPath, LoadSource::LastModel);
+				return;
 			}
 			else if (error)
 			{
@@ -163,68 +188,114 @@ bool ViewerApplication::Initialize()
 			}
 		}
 	}
-	if (!modelLoaded_ && model_.Load(modelPath_))
-	{
-		modelLoaded_ = true;
-	}
-	if (modelLoaded_)
-	{
-		RefreshModelFiles();
-		window_.SetModelTitle(modelPath_);
-		RememberCurrentModel();
-	}
-	else
-	{
-		TraceLog(LOG_WARNING, "No model found; starting with the floor only");
-		window_.SetModelTitle({});
-		toolbar_.SetModelNavigationState(false, false);
-	}
-	RefreshRecentFiles();
-	toolbar_.SetShowFloor(modelLoaded_ ? settings_.showFloor : true);
-	toolbar_.SetFloorControlEnabled(modelLoaded_);
+	StartDefaultModelLoad();
+}
 
-	if (!lighting_.Initialize())
+void ViewerApplication::StartDefaultModelLoad()
+{
+	const auto path = PathFromUtf8(GetApplicationDirectory()) / "3d_benchy.stl";
+	std::error_code error;
+	if (std::filesystem::is_regular_file(path, error))
 	{
-		return false;
-	}
-	if (modelLoaded_)
-	{
-		lighting_.ApplyTo(model_.GetModel());
-		camera_.Initialize(model_.GetCenter(), model_.GetSize());
+		StartModelLoad(path, LoadSource::DefaultModel);
 	}
 	else
 	{
-		camera_.Initialize({ 0.0f, 0.0f, 0.0f }, 1.0f);
+		ClearModel();
 	}
-	window_.SetResizeRenderCallback(DrawDuringWindowResize, this);
-	return true;
 }
 
 bool ViewerApplication::ShouldClose() const
 {
-	return window_.ShouldClose();
+	return window_.ShouldClose() || (!pendingModel_.valid() && IsKeyPressed(KEY_ESCAPE));
 }
 
 void ViewerApplication::OpenModel(const std::filesystem::path& path)
 {
-	if (model_.Load(path))
+	StartModelLoad(path, LoadSource::Open);
+}
+
+void ViewerApplication::StartModelLoad(const std::filesystem::path& path, LoadSource source)
+{
+	if (pendingModel_.valid())
 	{
-		modelPath_ = path;
+		return;
+	}
+	pendingPath_ = path;
+	loadSource_ = source;
+	loadStarted_ = std::chrono::steady_clock::now();
+	pendingModelStop_ = std::stop_source{};
+	try
+	{
+		pendingModel_ = std::async(std::launch::async, &ModelLoader::Decode,
+			pendingPath_, pendingModelStop_.get_token());
+	}
+	catch (const std::system_error&)
+	{
+		TraceLog(LOG_ERROR, "Unable to start model loading thread");
+		FinishModelLoad(false);
+	}
+}
+
+void ViewerApplication::CancelModelLoad()
+{
+	pendingModelStop_.request_stop();
+	canceledModels_.push_back(std::move(pendingModel_));
+	ClearModel();
+	if (loadSource_ != LoadSource::DefaultModel)
+	{
+		StartDefaultModelLoad();
+	}
+}
+
+void ViewerApplication::ClearModel()
+{
+	model_.Clear();
+	modelLoaded_ = false;
+	modelPath_.clear();
+	modelFiles_.clear();
+	currentModelIndex_ = 0;
+	hasPreviousModel_ = false;
+	hasNextModel_ = false;
+	toolbar_.SetFloorControlEnabled(false);
+	toolbar_.SetModelNavigationState(false, false);
+	toolbar_.CloseRecentMenu();
+	camera_.Initialize({ 0.0f, 0.0f, 0.0f }, 1.0f);
+}
+
+void ViewerApplication::FinishModelLoad(bool loaded)
+{
+	if (loaded)
+	{
+		modelPath_ = pendingPath_;
 		modelLoaded_ = true;
 		lighting_.ApplyTo(model_.GetModel());
 		camera_.SetTarget(model_.GetCenter(), model_.GetSize());
-		window_.SetModelTitle(modelPath_);
 		toolbar_.SetFloorControlEnabled(true);
 		toolbar_.SetShowFloor(settings_.showFloor);
 		RefreshModelFiles();
 		RememberCurrentModel();
 		toolbar_.CloseRecentMenu();
 	}
+	else if (loadSource_ == LoadSource::LastModel)
+	{
+		TraceLog(LOG_WARNING, "Unable to load the last opened model");
+		StartDefaultModelLoad();
+	}
+	else if (loadSource_ == LoadSource::DefaultModel)
+	{
+		TraceLog(LOG_WARNING, "No model found; starting with the floor only");
+		ClearModel();
+	}
 	else
 	{
 		window_.ShowErrorMessage(
 			L"Unable to load this file as a valid STL, 3MF, STEP or OBJ model.");
-		RemoveRecentModel(path);
+		RemoveRecentModel(pendingPath_);
+		if (loadSource_ == LoadSource::StartupArgument)
+		{
+			StartInitialModelLoad();
+		}
 	}
 }
 
@@ -403,9 +474,64 @@ void ViewerApplication::RefreshModelFiles()
 	toolbar_.SetModelNavigationState(hasPreviousModel_, hasNextModel_);
 }
 
+void ViewerApplication::RememberWindowGeometry()
+{
+	if (!IsWindowReady() || IsWindowMinimized() || IsWindowMaximized())
+	{
+		return;
+	}
+
+	const int width = GetScreenWidth();
+	const int height = GetScreenHeight();
+	if (width >= ViewerToolbar::GetMinimumWidth() && height >= MIN_WINDOW_HEIGHT &&
+		(width != settings_.windowWidth || height != settings_.windowHeight))
+	{
+		settings_.windowWidth = width;
+		settings_.windowHeight = height;
+		settingsDirty_ = true;
+	}
+
+	const Vector2 position = GetWindowPosition();
+	const int x = static_cast<int>(position.x);
+	const int y = static_cast<int>(position.y);
+	if (settings_.windowX != x || settings_.windowY != y)
+	{
+		settings_.windowX = x;
+		settings_.windowY = y;
+		settingsDirty_ = true;
+	}
+}
+
 void ViewerApplication::Update()
 {
+	RememberWindowGeometry();
 	titleBarTheme_.Update();
+	std::erase_if(canceledModels_, [](const auto& load)
+	{
+		return load.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+	});
+	if (pendingModel_.valid())
+	{
+		if (IsKeyPressed(KEY_ESCAPE))
+		{
+			CancelModelLoad();
+			return;
+		}
+		if (pendingModel_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+		{
+			bool loaded = false;
+			try
+			{
+				loaded = model_.Install(pendingModel_.get());
+			}
+			catch (...)
+			{
+				TraceLog(LOG_ERROR, "Unexpected error while loading the model");
+			}
+			FinishModelLoad(loaded);
+		}
+		return;
+	}
 	if (IsFileDropped())
 	{
 		const FilePathList droppedFiles = LoadDroppedFiles();
@@ -414,6 +540,10 @@ void ViewerApplication::Update()
 			OpenModel(PathFromUtf8(droppedFiles.paths[0]));
 		}
 		UnloadDroppedFiles(droppedFiles);
+		if (pendingModel_.valid())
+		{
+			return;
+		}
 	}
 
 	const ToolbarUpdate toolbarUpdate =
@@ -475,6 +605,43 @@ void ViewerApplication::Draw() const
 {
 	BeginDrawing();
 	ClearBackground({ 28, 30, 36, 255 });
+
+	const auto elapsed = std::chrono::steady_clock::now() - loadStarted_;
+	if (pendingModel_.valid() &&
+		std::chrono::duration<double>(elapsed).count() >= MODEL_LOADING_MESSAGE_DELAY_SECONDS)
+	{
+		const char* message = "Loading model";
+		const Font font = GuiGetFont();
+		const float spacing = static_cast<float>(GuiGetStyle(DEFAULT, TEXT_SPACING));
+		const auto drawCentered = [&](const char* text, float y)
+		{
+			const float width = MeasureTextEx(font, text, GUI_FONT_SIZE, spacing).x;
+			DrawTextEx(font, text, { std::round((GetScreenWidth() - width) * 0.5f), std::round(y) },
+				GUI_FONT_SIZE, spacing, RAYWHITE);
+		};
+		const float lineHeight = GUI_FONT_SIZE + 6.0f;
+		constexpr int lineCount = SHOW_MODEL_LOADING_TIMER ? 3 : 2;
+		const float messageY = (GetScreenHeight() - GUI_FONT_SIZE -
+			(lineCount - 1) * lineHeight) * 0.5f;
+		drawCentered(message, messageY);
+		if constexpr (SHOW_MODEL_LOADING_TIMER)
+		{
+			const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(elapsed).count();
+			const auto minutes = seconds / 60;
+			const std::string timer = (minutes > 0 ? std::to_string(minutes) + "m " : "") +
+				std::to_string(seconds % 60) + "s";
+			drawCentered(timer.c_str(), messageY + lineHeight);
+		}
+		drawCentered("Press Esc to cancel", messageY + (lineCount - 1) * lineHeight);
+		EndDrawing();
+		return;
+	}
+
+	if (pendingModel_.valid() && !modelLoaded_)
+	{
+		EndDrawing();
+		return;
+	}
 
 	const Camera3D camera = camera_.GetCamera();
 	lighting_.SetCamera(camera);

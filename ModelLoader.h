@@ -3,6 +3,7 @@
 #include "raylib.h"
 
 #include <filesystem>
+#include <stop_token>
 
 class ModelLoader
 {
@@ -13,7 +14,23 @@ public:
 	ModelLoader(const ModelLoader&) = delete;
 	ModelLoader& operator=(const ModelLoader&) = delete;
 
-	bool Load(const std::filesystem::path& path);
+	class DecodedModel
+	{
+	public:
+		DecodedModel() = default;
+		DecodedModel(DecodedModel&& other) noexcept;
+		DecodedModel& operator=(DecodedModel&& other) noexcept;
+		~DecodedModel();
+
+	private:
+		friend class ModelLoader;
+		Mesh mesh_{};
+		float height_ = 0.0f;
+	};
+
+	static DecodedModel Decode(const std::filesystem::path& path, std::stop_token stopToken = {});
+	bool Install(DecodedModel decoded);
+	void Clear();
 	Model& GetModel();
 	const Model& GetModel() const;
 	float GetHeight() const;

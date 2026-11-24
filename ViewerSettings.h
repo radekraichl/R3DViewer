@@ -5,11 +5,16 @@
 #include "raylib.h"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
 struct ViewerSettings
 {
+	int windowWidth = DEFAULT_WINDOW_WIDTH;
+	int windowHeight = DEFAULT_WINDOW_HEIGHT;
+	std::optional<int> windowX;
+	std::optional<int> windowY;
 	bool showFloor = true;
 	Color modelColor = { 220, 220, 220, 255 };
 	Color floorColor = { 48, 52, 60, 255 };

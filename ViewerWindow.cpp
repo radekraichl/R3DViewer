@@ -13,6 +13,7 @@
 #undef Rectangle
 #undef DrawText
 
+#include <limits>
 #include <utility>
 
 namespace
@@ -76,13 +77,24 @@ ViewerWindow::~ViewerWindow()
 
 ViewerWindow::ViewerWindow() = default;
 
-bool ViewerWindow::Initialize()
+bool ViewerWindow::Initialize(int width, int height, std::optional<int> x, std::optional<int> y)
 {
-	SetConfigFlags(FLAG_WINDOW_RESIZABLE);
-	InitWindow(1000, 700, "R3DViewer - 3D Benchy");
+	SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIDDEN);
+	InitWindow(width, height, "R3DViewer");
 	initialized_ = IsWindowReady();
 	if (initialized_)
 	{
+		if (x && y && *x <= std::numeric_limits<LONG>::max() - width &&
+			*y <= std::numeric_limits<LONG>::max() - height)
+		{
+			const RECT bounds = { *x, *y, *x + width, *y + height };
+			if (MonitorFromRect(&bounds, MONITOR_DEFAULTTONULL) != nullptr)
+			{
+				SetWindowPosition(*x, *y);
+			}
+		}
+		ClearWindowState(FLAG_WINDOW_HIDDEN);
+		SetExitKey(KEY_NULL);
 		SetTargetFPS(60);
 	}
 	return initialized_;
@@ -91,23 +103,6 @@ bool ViewerWindow::Initialize()
 bool ViewerWindow::ShouldClose() const
 {
 	return !initialized_ || WindowShouldClose();
-}
-
-void ViewerWindow::SetModelTitle(const std::filesystem::path& modelPath)
-{
-	if (!initialized_)
-	{
-		return;
-	}
-
-	const std::u8string fileName = modelPath.filename().u8string();
-	std::string title = "R3DViewer";
-	if (!fileName.empty())
-	{
-		title += " - ";
-		title.append(reinterpret_cast<const char*>(fileName.data()), fileName.size());
-	}
-	SetWindowTitle(title.c_str());
 }
 
 void ViewerWindow::ShowErrorMessage(const std::wstring& message)

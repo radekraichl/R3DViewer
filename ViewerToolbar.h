@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <string>
 #include <vector>
 
 struct ToolbarUpdate
@@ -72,6 +73,7 @@ private:
 	bool hasNextModel_ = false;
 	bool recentMenuOpen_ = false;
 	int draggedLightingSlider_ = -1;
-	std::vector<std::filesystem::path> recentFiles_;
+	std::vector<std::string> recentFilenames_;
+	float recentFilenameWidth_ = 0.0f;
 	ActivePopup activePopup_ = ActivePopup::None;
 };

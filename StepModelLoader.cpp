@@ -1,5 +1,6 @@
 #include "ModelLoaderInternal.h"
 
+#include "ViewerConfig.h"
 #include "raymath.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -11,6 +12,7 @@
 #include <opencascade/BRepMesh_IncrementalMesh.hxx>
 #include <opencascade/BRep_Tool.hxx>
 #include <opencascade/IFSelect_ReturnStatus.hxx>
+#include <opencascade/Message_ProgressIndicator.hxx>
 #include <opencascade/Poly_Triangulation.hxx>
 #include <opencascade/STEPControl_Reader.hxx>
 #include <opencascade/TopAbs.hxx>
@@ -19,15 +21,28 @@
 #include <opencascade/TopoDS_Face.hxx>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <mutex>
 #include <string>
 #include <vector>
 
 namespace
 {
-	constexpr std::size_t MaximumStepTriangles = 5'000'000;
+	class StepLoadProgress final : public Message_ProgressIndicator
+	{
+	public:
+		explicit StepLoadProgress(std::stop_token stopToken) : stopToken_(stopToken) {}
+
+	protected:
+		bool UserBreak() override { return stopToken_.stop_requested(); }
+		void Show(const Message_ProgressScope&, bool) override {}
+
+	private:
+		std::stop_token stopToken_;
+	};
 
 	std::string Utf8Path(const std::filesystem::path& path)
 	{
@@ -74,9 +89,18 @@ namespace
 
 namespace ModelLoaderInternal
 {
-	Model LoadStep(const std::filesystem::path& path, float& modelHeight)
+	static Mesh DecodeStep(const std::filesystem::path& path, float& modelHeight,
+		std::stop_token stopToken)
 	{
 		modelHeight = 0.0f;
+		static std::mutex stepDecoderMutex;
+		const std::lock_guard lock(stepDecoderMutex);
+		if (stopToken.stop_requested())
+		{
+			return {};
+		}
+		using Clock = std::chrono::steady_clock;
+		const auto start = Clock::now();
 
 		STEPControl_Reader reader;
 		const std::string utf8Path = Utf8Path(path);
@@ -87,7 +111,18 @@ namespace ModelLoaderInternal
 			return {};
 		}
 
-		if (reader.TransferRoots() == 0)
+		const auto read = Clock::now();
+		if (stopToken.stop_requested())
+		{
+			return {};
+		}
+		const Handle(Message_ProgressIndicator) progress = new StepLoadProgress(stopToken);
+		const int transferredRoots = reader.TransferRoots(progress->Start());
+		if (stopToken.stop_requested())
+		{
+			return {};
+		}
+		if (transferredRoots == 0)
 		{
 			TraceLog(LOG_ERROR, "STEP file contains no transferable roots");
 			return {};
@@ -100,14 +135,23 @@ namespace ModelLoaderInternal
 			return {};
 		}
 
-		BRepMesh_IncrementalMesh mesher(shape, 0.1);
-		mesher.Perform();
+		const auto transferred = Clock::now();
+		IMeshTools_Parameters meshParameters;
+		meshParameters.Deflection = 0.025;
+		meshParameters.Angle = 0.2;
+		meshParameters.InParallel = true;
+		BRepMesh_IncrementalMesh mesher(shape, meshParameters, progress->Start());
+		if (stopToken.stop_requested())
+		{
+			return {};
+		}
 		if (!mesher.IsDone())
 		{
 			TraceLog(LOG_ERROR, "Unable to tessellate STEP shape");
 			return {};
 		}
 
+		const auto meshed = Clock::now();
 		std::vector<float> vertices;
 		std::vector<float> normals;
 		Vector3 minimum = { std::numeric_limits<float>::max(),
@@ -122,6 +166,10 @@ namespace ModelLoaderInternal
 			explorer.More();
 			explorer.Next())
 		{
+			if (stopToken.stop_requested())
+			{
+				return {};
+			}
 			const TopoDS_Face face =
 				TopoDS::Face(explorer.Current());
 			if (face.IsNull())
@@ -142,6 +190,10 @@ namespace ModelLoaderInternal
 				triangleIndex <= triangulation->NbTriangles();
 				++triangleIndex)
 			{
+				if (stopToken.stop_requested())
+				{
+					return {};
+				}
 				if (triangleCount >= MaximumStepTriangles)
 				{
 					TraceLog(LOG_ERROR, "STEP mesh has too many triangles");
@@ -220,6 +272,10 @@ namespace ModelLoaderInternal
 			vertexIndex < vertices.size();
 			vertexIndex += 3)
 		{
+			if (stopToken.stop_requested())
+			{
+				return {};
+			}
 			vertices[vertexIndex] =
 				(vertices[vertexIndex] - center.x) * scale;
 			vertices[vertexIndex + 1] =
@@ -255,7 +311,22 @@ namespace ModelLoaderInternal
 
 		std::memcpy(mesh.vertices, vertices.data(), dataSize);
 		std::memcpy(mesh.normals, normals.data(), dataSize);
-		UploadMesh(&mesh, false);
-		return LoadModelFromMesh(mesh);
+		const auto seconds = [](Clock::duration elapsed)
+		{
+			return std::chrono::duration<double>(elapsed).count();
+		};
+		TraceLog(LOG_INFO, "STEP load: read %.3fs, transfer %.3fs, mesh %.3fs, pack %.3fs",
+			seconds(read - start), seconds(transferred - read), seconds(meshed - transferred),
+			seconds(Clock::now() - meshed));
+		return mesh;
+	}
+
+	Mesh LoadStep(const std::filesystem::path& path, float& modelHeight, std::stop_token stopToken)
+	{
+		if constexpr (ENABLE_STEP_MESH_CACHE)
+		{
+			return LoadCachedMesh(path, modelHeight, MeshCacheFormat::Step, DecodeStep, stopToken);
+		}
+		return DecodeStep(path, modelHeight, stopToken);
 	}
 }

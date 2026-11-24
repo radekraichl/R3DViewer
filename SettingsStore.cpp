@@ -71,6 +71,24 @@ namespace
 		return fallback;
 	}
 
+	std::optional<int> ParseInteger(const std::string& value)
+	{
+		int number = 0;
+		const char* const end = value.data() + value.size();
+		const auto [parsedEnd, error] = std::from_chars(value.data(), end, number);
+		if (error == std::errc{} && parsedEnd == end)
+		{
+			return number;
+		}
+		return std::nullopt;
+	}
+
+	int ParseWindowDimension(const std::string& value, int fallback)
+	{
+		const int dimension = ParseInteger(value).value_or(fallback);
+		return dimension > 0 ? dimension : fallback;
+	}
+
 	bool EnsureSettingsDirectory(const std::filesystem::path& path)
 	{
 		std::error_code error;
@@ -165,7 +183,23 @@ ViewerSettings SettingsStore::Load() const
 
 		const std::string key = Trim(line.substr(0, separator));
 		const std::string value = Trim(line.substr(separator + 1));
-		if (key == "showFloor")
+		if (key == "windowWidth")
+		{
+			settings.windowWidth = ParseWindowDimension(value, DEFAULT_WINDOW_WIDTH);
+		}
+		else if (key == "windowHeight")
+		{
+			settings.windowHeight = ParseWindowDimension(value, DEFAULT_WINDOW_HEIGHT);
+		}
+		else if (key == "windowX")
+		{
+			settings.windowX = ParseInteger(value);
+		}
+		else if (key == "windowY")
+		{
+			settings.windowY = ParseInteger(value);
+		}
+		else if (key == "showFloor")
 		{
 			if (value == "true" || value == "1")
 				settings.showFloor = true;
@@ -254,7 +288,13 @@ bool SettingsStore::Save(const ViewerSettings& settings) const
 		return false;
 	}
 
-	file << "[Viewer]\nshowFloor=" << (settings.showFloor ? "true" : "false")
+	file << "[Viewer]\nwindowWidth=" << settings.windowWidth
+		<< "\nwindowHeight=" << settings.windowHeight << '\n';
+	if (settings.windowX && settings.windowY)
+	{
+		file << "windowX=" << *settings.windowX << "\nwindowY=" << *settings.windowY << '\n';
+	}
+	file << "showFloor=" << (settings.showFloor ? "true" : "false")
 		<< "\nmodelColor=" << static_cast<unsigned int>(settings.modelColor.r)
 		<< ',' << static_cast<unsigned int>(settings.modelColor.g)
 		<< ',' << static_cast<unsigned int>(settings.modelColor.b)

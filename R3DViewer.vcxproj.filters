@@ -30,6 +30,9 @@
     <ClCompile Include="ThreeMfModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
+    <ClCompile Include="MeshCache.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
     <ClCompile Include="StepModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>

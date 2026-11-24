@@ -28,7 +28,14 @@ namespace
 	constexpr float ToolbarLeftMargin = 16.0f;
 	constexpr float ToolbarRightMargin = 16.0f;
 	constexpr float ButtonGap = 6.0f;
-	constexpr float ResetButtonWidth = 116.0f;
+	constexpr char OpenButtonLabel[] = "Open";
+	constexpr char RecentButtonLabel[] = "Recent";
+	constexpr char PreviousModelButtonLabel[] = "Prev";
+	constexpr char NextModelButtonLabel[] = "Next";
+	constexpr char LightingButtonLabel[] = "Lighting";
+	constexpr char ModelColorButtonLabel[] = "Model";
+	constexpr char FloorColorButtonLabel[] = "Floor";
+	constexpr char ResetButtonLabel[] = "Reset view";
 	constexpr float FloorControlHeight = 24.0f;
 	constexpr float FloorSwitchWidth = 44.0f;
 	constexpr float FloorSwitchHeight = 22.0f;
@@ -38,18 +45,13 @@ namespace
 	constexpr float PaletteGridPadding = 10.0f;
 	constexpr float PaletteGridTop = 12.0f;
 	constexpr float FloorControlGap = 8.0f;
-	constexpr float NavigationButtonWidth = 66.0f;
-	constexpr float NavigationGroupWidth = NavigationButtonWidth * 2.0f + ButtonGap;
-	constexpr float OpenButtonWidth = 72.0f;
-	constexpr float RecentButtonWidth = 76.0f;
-	constexpr float ColorButtonWidth = 72.0f;
-	constexpr float LightingButtonWidth = 100.0f;
 	constexpr float LightingPopupWidth = 220.0f;
 	constexpr float LightingSliderRowHeight = 54.0f;
 	constexpr float LightingPopupPadding = 12.0f;
 	constexpr float LightingResetTop = 64.0f + LightingSliderRowHeight;
 	constexpr float LightingPopupHeight = LightingResetTop + TOOLBAR_BUTTON_HEIGHT + LightingPopupPadding;
-	constexpr float RecentMenuWidth = 300.0f;
+	constexpr float RecentMenuMinWidth = 300.0f;
+	constexpr float RecentMenuPadding = 10.0f;
 	constexpr float RecentItemHeight = 28.0f;
 	constexpr float ColorGridCellSize = 16.0f;
 	constexpr float ColorGridCellGap = 2.0f;
@@ -76,6 +78,11 @@ namespace
 	{
 		const float spacing = static_cast<float>(GuiGetStyle(DEFAULT, TEXT_SPACING));
 		return MeasureTextEx(GuiGetFont(), text, GUI_FONT_SIZE, spacing).x;
+	}
+
+	float GetButtonWidth(const char* label)
+	{
+		return std::ceil(MeasureGuiText(label) + 2.0f * TOOLBAR_BUTTON_HORIZONTAL_PADDING);
 	}
 
 	void DrawGuiText(const char* text, Vector2 position, Color color)
@@ -107,9 +114,11 @@ namespace
 
 int ViewerToolbar::GetMinimumWidth()
 {
-	return static_cast<int>(ToolbarLeftMargin + OpenButtonWidth + RecentButtonWidth +
-		NavigationGroupWidth + LightingButtonWidth + ColorButtonWidth * 2.0f +
-		ResetButtonWidth + ButtonGap * 6.0f + ToolbarRightMargin);
+	return static_cast<int>(ToolbarLeftMargin + GetButtonWidth(OpenButtonLabel) + GetButtonWidth(RecentButtonLabel) +
+		GetButtonWidth(PreviousModelButtonLabel) + GetButtonWidth(NextModelButtonLabel) +
+		GetButtonWidth(LightingButtonLabel) + GetButtonWidth(ModelColorButtonLabel) +
+		GetButtonWidth(FloorColorButtonLabel) + GetButtonWidth(ResetButtonLabel) +
+		ButtonGap * 7.0f + ToolbarRightMargin);
 }
 
 ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor,
@@ -131,7 +140,7 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor,
 			else if (CheckCollisionPointRec(mousePosition, GetRecentMenuBounds()))
 			{
 				update.pointerOverToolbar = true;
-				for (std::size_t index = 0; index < recentFiles_.size(); ++index)
+				for (std::size_t index = 0; index < recentFilenames_.size(); ++index)
 				{
 					if (CheckCollisionPointRec(
 						mousePosition, GetRecentFileBounds(index)))
@@ -169,7 +178,7 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor,
 		else if (!clickHandled && !recentMenuOpen_ &&
 			CheckCollisionPointRec(mousePosition, GetRecentButtonBounds()))
 		{
-			recentMenuOpen_ = !recentFiles_.empty();
+			recentMenuOpen_ = !recentFilenames_.empty();
 			activePopup_ = ActivePopup::None;
 		}
 		else if (!clickHandled &&
@@ -334,7 +343,16 @@ void ViewerToolbar::SetModelNavigationState(
 void ViewerToolbar::SetRecentFiles(
 	const std::vector<std::filesystem::path>& recentFiles)
 {
-	recentFiles_ = recentFiles;
+	recentFilenames_.clear();
+	recentFilenames_.reserve(recentFiles.size());
+	recentFilenameWidth_ = 0.0f;
+	for (const auto& path : recentFiles)
+	{
+		const std::u8string name = path.filename().u8string();
+		const std::string& filename = recentFilenames_.emplace_back(
+			reinterpret_cast<const char*>(name.data()), name.size());
+		recentFilenameWidth_ = std::max(recentFilenameWidth_, MeasureGuiText(filename.c_str()));
+	}
 }
 
 void ViewerToolbar::CloseRecentMenu()
@@ -351,30 +369,30 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
 	DrawLine(0, static_cast<int>(ToolbarHeight) - 1, GetScreenWidth(),
 		static_cast<int>(ToolbarHeight) - 1, { 65, 69, 76, 255 });
 
-	DrawButton(GetOpenButtonBounds(), "Open",
+	DrawButton(GetOpenButtonBounds(), OpenButtonLabel,
 		CheckCollisionPointRec(mousePosition, GetOpenButtonBounds()), true);
-	DrawButton(GetRecentButtonBounds(), "Recent",
+	DrawButton(GetRecentButtonBounds(), RecentButtonLabel,
 		CheckCollisionPointRec(mousePosition, GetRecentButtonBounds()),
-		!recentFiles_.empty() || recentMenuOpen_, recentMenuOpen_);
-	DrawButton(GetPreviousModelButtonBounds(), "Prev",
+		!recentFilenames_.empty() || recentMenuOpen_, recentMenuOpen_);
+	DrawButton(GetPreviousModelButtonBounds(), PreviousModelButtonLabel,
 		CheckCollisionPointRec(mousePosition, GetPreviousModelButtonBounds()),
 		hasPreviousModel_);
-	DrawButton(GetNextModelButtonBounds(), "Next",
+	DrawButton(GetNextModelButtonBounds(), NextModelButtonLabel,
 		CheckCollisionPointRec(mousePosition, GetNextModelButtonBounds()),
 		hasNextModel_);
-	DrawButton(GetLightingButtonBounds(), "Lighting",
+	DrawButton(GetLightingButtonBounds(), LightingButtonLabel,
 		CheckCollisionPointRec(mousePosition, GetLightingButtonBounds()), true,
 		activePopup_ == ActivePopup::Lighting);
-	DrawButton(GetModelColorButtonBounds(), "Model",
+	DrawButton(GetModelColorButtonBounds(), ModelColorButtonLabel,
 		CheckCollisionPointRec(mousePosition, GetModelColorButtonBounds()), true,
 		activePopup_ == ActivePopup::Model);
-	DrawButton(GetFloorColorButtonBounds(), "Floor",
+	DrawButton(GetFloorColorButtonBounds(), FloorColorButtonLabel,
 		CheckCollisionPointRec(mousePosition, GetFloorColorButtonBounds()), true,
 		activePopup_ == ActivePopup::Floor);
 
 	const Rectangle resetButtonBounds = GetResetButtonBounds();
 	const bool resetHovered = CheckCollisionPointRec(mousePosition, resetButtonBounds);
-	DrawButton(resetButtonBounds, "Reset view", resetHovered, true,
+	DrawButton(resetButtonBounds, ResetButtonLabel, resetHovered, true,
 		resetHovered && IsMouseButtonDown(MOUSE_BUTTON_LEFT));
 
 	if (activePopup_ == ActivePopup::Lighting)
@@ -470,14 +488,14 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
 	{
 		const Rectangle menuBounds = GetRecentMenuBounds();
 		DrawRectangleRounded(menuBounds, 0.04f, 8, { 34, 37, 44, 255 });
-		if (recentFiles_.empty())
+		if (recentFilenames_.empty())
 		{
 			DrawGuiText("No recent files.",
-				{ menuBounds.x + 10.0f,
+				{ menuBounds.x + RecentMenuPadding,
 				 menuBounds.y + (menuBounds.height - GUI_FONT_SIZE) * 0.5f },
 				RAYWHITE);
 		}
-		for (std::size_t index = 0; index < recentFiles_.size(); ++index)
+		for (std::size_t index = 0; index < recentFilenames_.size(); ++index)
 		{
 			const Rectangle itemBounds = GetRecentFileBounds(index);
 			const bool hovered = CheckCollisionPointRec(mousePosition, itemBounds);
@@ -486,15 +504,26 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
 				DrawRectangleRec(itemBounds, { 47, 111, 190, 255 });
 			}
 
-			const std::u8string utf8Filename =
-				recentFiles_[index].filename().u8string();
-			const std::string filename(
-				reinterpret_cast<const char*>(utf8Filename.data()),
-				utf8Filename.size());
-			DrawGuiText(filename.c_str(),
-				{ itemBounds.x + 10.0f,
+			const float textWidth = itemBounds.width - 2.0f * RecentMenuPadding;
+			if (textWidth <= 0.0f)
+			{
+				continue;
+			}
+			const bool clipText = recentFilenameWidth_ > textWidth;
+			if (clipText)
+			{
+				BeginScissorMode(static_cast<int>(itemBounds.x + RecentMenuPadding),
+					static_cast<int>(itemBounds.y), static_cast<int>(textWidth),
+					static_cast<int>(itemBounds.height));
+			}
+			DrawGuiText(recentFilenames_[index].c_str(),
+				{ itemBounds.x + RecentMenuPadding,
 				 itemBounds.y + (itemBounds.height - GUI_FONT_SIZE) * 0.5f },
 				RAYWHITE);
+			if (clipText)
+			{
+				EndScissorMode();
+			}
 		}
 	}
 }
@@ -511,10 +540,10 @@ void ViewerToolbar::DrawFilenameBar(const char* filename) const
 		return;
 	}
 
-	const float textX = std::max(static_cast<float>(FilenameBarPadding),
-		(width - MeasureGuiText(filename)) * 0.5f);
+	const float textX = std::max(static_cast<float>(FilenameBarPadding), (width - MeasureGuiText(filename)) * 0.5f);
+	const float textY = top + (FilenameBarHeight - GUI_FONT_SIZE) * 0.5f;
 	BeginScissorMode(FilenameBarPadding, top, width - 2 * FilenameBarPadding, FilenameBarHeight);
-	DrawGuiText(filename, { textX, top + (FilenameBarHeight - GUI_FONT_SIZE) * 0.5f }, RAYWHITE);
+	DrawGuiText(filename, { textX, textY }, RAYWHITE);
 	EndScissorMode();
 }
 
@@ -532,33 +561,33 @@ Rectangle ViewerToolbar::GetPreviousModelButtonBounds() const
 {
 	const Rectangle recentBounds = GetRecentButtonBounds();
 	return { recentBounds.x + recentBounds.width + ButtonGap,
-			ToolbarVerticalMargin, NavigationButtonWidth, TOOLBAR_BUTTON_HEIGHT };
+			ToolbarVerticalMargin, GetButtonWidth(PreviousModelButtonLabel), TOOLBAR_BUTTON_HEIGHT };
 }
 
 Rectangle ViewerToolbar::GetNextModelButtonBounds() const
 {
 	const Rectangle previousBounds = GetPreviousModelButtonBounds();
 	return { previousBounds.x + previousBounds.width + ButtonGap,
-			ToolbarVerticalMargin, NavigationButtonWidth, TOOLBAR_BUTTON_HEIGHT };
+			ToolbarVerticalMargin, GetButtonWidth(NextModelButtonLabel), TOOLBAR_BUTTON_HEIGHT };
 }
 
 Rectangle ViewerToolbar::GetOpenButtonBounds() const
 {
-	return { ToolbarLeftMargin, ToolbarVerticalMargin, OpenButtonWidth, TOOLBAR_BUTTON_HEIGHT };
+	return { ToolbarLeftMargin, ToolbarVerticalMargin, GetButtonWidth(OpenButtonLabel), TOOLBAR_BUTTON_HEIGHT };
 }
 
 Rectangle ViewerToolbar::GetModelColorButtonBounds() const
 {
 	const Rectangle floorBounds = GetFloorColorButtonBounds();
-	return { floorBounds.x - ButtonGap - ColorButtonWidth,
-			ToolbarVerticalMargin, ColorButtonWidth, TOOLBAR_BUTTON_HEIGHT };
+	return { floorBounds.x - ButtonGap - GetButtonWidth(ModelColorButtonLabel),
+			ToolbarVerticalMargin, GetButtonWidth(ModelColorButtonLabel), TOOLBAR_BUTTON_HEIGHT };
 }
 
 Rectangle ViewerToolbar::GetLightingButtonBounds() const
 {
 	const Rectangle modelBounds = GetModelColorButtonBounds();
-	return { modelBounds.x - ButtonGap - LightingButtonWidth, ToolbarVerticalMargin,
-		LightingButtonWidth, TOOLBAR_BUTTON_HEIGHT };
+	return { modelBounds.x - ButtonGap - GetButtonWidth(LightingButtonLabel), ToolbarVerticalMargin,
+		GetButtonWidth(LightingButtonLabel), TOOLBAR_BUTTON_HEIGHT };
 }
 
 Rectangle ViewerToolbar::GetLightingPopupBounds() const
@@ -585,16 +614,21 @@ Rectangle ViewerToolbar::GetRecentButtonBounds() const
 {
 	const Rectangle openBounds = GetOpenButtonBounds();
 	return { openBounds.x + openBounds.width + ButtonGap,
-			ToolbarVerticalMargin, RecentButtonWidth, TOOLBAR_BUTTON_HEIGHT };
+			ToolbarVerticalMargin, GetButtonWidth(RecentButtonLabel), TOOLBAR_BUTTON_HEIGHT };
 }
 
 Rectangle ViewerToolbar::GetRecentMenuBounds() const
 {
 	const Rectangle buttonBounds = GetRecentButtonBounds();
 	const float height = static_cast<float>(
-		std::max<std::size_t>(recentFiles_.size(), 1)) *
+		std::max<std::size_t>(recentFilenames_.size(), 1)) *
 		RecentItemHeight;
-	return { buttonBounds.x, ToolbarHeight + 8.0f, RecentMenuWidth, height };
+	const float right = GetScreenWidth() - ToolbarRightMargin;
+	const float availableWidth = std::max(0.0f, right - ToolbarLeftMargin);
+	const float desiredWidth = std::max(RecentMenuMinWidth,
+		std::ceil(recentFilenameWidth_) + 2.0f * RecentMenuPadding);
+	const float width = std::min(desiredWidth, availableWidth);
+	return { std::min(buttonBounds.x, right - width), ToolbarHeight + 8.0f, width, height };
 }
 
 Rectangle ViewerToolbar::GetRecentFileBounds(std::size_t index) const
@@ -608,8 +642,8 @@ Rectangle ViewerToolbar::GetRecentFileBounds(std::size_t index) const
 Rectangle ViewerToolbar::GetFloorColorButtonBounds() const
 {
 	const Rectangle resetBounds = GetResetButtonBounds();
-	return { resetBounds.x - ButtonGap - ColorButtonWidth,
-			ToolbarVerticalMargin, ColorButtonWidth, TOOLBAR_BUTTON_HEIGHT };
+	return { resetBounds.x - ButtonGap - GetButtonWidth(FloorColorButtonLabel),
+			ToolbarVerticalMargin, GetButtonWidth(FloorColorButtonLabel), TOOLBAR_BUTTON_HEIGHT };
 }
 
 Rectangle ViewerToolbar::GetFloorControlBounds() const
@@ -632,8 +666,8 @@ Rectangle ViewerToolbar::GetFloorSwitchBounds() const
 Rectangle ViewerToolbar::GetResetButtonBounds() const
 {
 	const float buttonX = static_cast<float>(GetScreenWidth()) -
-		ToolbarRightMargin - ResetButtonWidth;
-	return { buttonX, ToolbarVerticalMargin, ResetButtonWidth, TOOLBAR_BUTTON_HEIGHT };
+		ToolbarRightMargin - GetButtonWidth(ResetButtonLabel);
+	return { buttonX, ToolbarVerticalMargin, GetButtonWidth(ResetButtonLabel), TOOLBAR_BUTTON_HEIGHT };
 }
 
 Rectangle ViewerToolbar::GetPaletteBounds(

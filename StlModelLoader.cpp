@@ -121,7 +121,7 @@ namespace ModelLoaderInternal
 			}
 		}
 
-		Model LoadBinaryStl(std::vector<char>&& fileData, float& modelHeight)
+		Mesh LoadBinaryStl(std::vector<char>&& fileData, float& modelHeight, std::stop_token stopToken)
 		{
 			static_assert(std::endian::native == std::endian::little);
 
@@ -159,12 +159,12 @@ namespace ModelLoaderInternal
 			const std::size_t workerCount = GetWorkerCount(triangleCountSize);
 			std::vector<Bounds> partialBounds(workerCount);
 			const auto computeBounds =
-				[triangles, &partialBounds](std::size_t worker,
+				[triangles, &partialBounds, stopToken](std::size_t worker,
 					std::size_t begin,
 					std::size_t end)
 				{
 					Bounds& bounds = partialBounds[worker];
-					for (std::size_t i = begin; i < end; ++i)
+					for (std::size_t i = begin; i < end && !stopToken.stop_requested(); ++i)
 					{
 						const char* triangle = triangles + i * 50u + 12u;
 						for (int corner = 0; corner < 3; ++corner)
@@ -192,6 +192,10 @@ namespace ModelLoaderInternal
 					}
 				};
 			RunParallelChunks(triangleCountSize, workerCount, computeBounds);
+			if (stopToken.stop_requested())
+			{
+				return {};
+			}
 
 			Bounds bounds;
 			for (const Bounds& partial : partialBounds)
@@ -239,11 +243,11 @@ namespace ModelLoaderInternal
 			}
 
 			const auto writeMesh =
-				[triangles, &mesh, center, scale](std::size_t,
+				[triangles, &mesh, center, scale, stopToken](std::size_t,
 					std::size_t begin,
 					std::size_t end)
 				{
-					for (std::size_t i = begin; i < end; ++i)
+					for (std::size_t i = begin; i < end && !stopToken.stop_requested(); ++i)
 					{
 						const char* triangle = triangles + i * 50u;
 						float positions[9]{};
@@ -298,11 +302,15 @@ namespace ModelLoaderInternal
 					}
 				};
 			RunParallelChunks(triangleCountSize, workerCount, writeMesh);
+			if (stopToken.stop_requested())
+			{
+				FreeMeshData(mesh);
+				return {};
+			}
 
 			modelHeight = (bounds.maximum.y - bounds.minimum.y) * scale;
 			std::vector<char>().swap(fileData);
-			UploadMesh(&mesh, false);
-			return LoadModelFromMesh(mesh);
+			return mesh;
 		}
 
 		bool IsKeyword(std::string_view value, const char* keyword)
@@ -404,7 +412,7 @@ namespace ModelLoaderInternal
 
 		bool ReadAsciiTriangles(
 			std::string_view contents,
-			std::vector<AsciiTriangle>& triangles)
+			std::vector<AsciiTriangle>& triangles, std::stop_token stopToken)
 		{
 			AsciiStlParser parser(contents);
 			std::string_view token;
@@ -427,6 +435,10 @@ namespace ModelLoaderInternal
 			bool hasEndSolid = false;
 			while (parser.ReadToken(token))
 			{
+				if (stopToken.stop_requested())
+				{
+					return false;
+				}
 				if (IsKeyword(token, "endsolid"))
 				{
 					hasEndSolid = true;
@@ -488,13 +500,13 @@ namespace ModelLoaderInternal
 			return true;
 		}
 
-		Model LoadAsciiStl(std::vector<char>&& fileData, float& modelHeight)
+		Mesh LoadAsciiStl(std::vector<char>&& fileData, float& modelHeight, std::stop_token stopToken)
 		{
 			std::vector<AsciiTriangle> triangles;
 			const std::string_view contents = fileData.empty()
 				? std::string_view{}
 			: std::string_view(fileData.data(), fileData.size());
-			if (!ReadAsciiTriangles(contents, triangles))
+			if (!ReadAsciiTriangles(contents, triangles, stopToken))
 			{
 				return {};
 			}
@@ -512,7 +524,7 @@ namespace ModelLoaderInternal
 			const std::size_t workerCount = GetWorkerCount(triangleCount);
 			std::vector<Bounds> partialBounds(workerCount);
 			const auto computeBounds =
-				[&triangles, &partialBounds](std::size_t worker,
+				[&triangles, &partialBounds, stopToken](std::size_t worker,
 					std::size_t begin,
 					std::size_t end)
 				{
@@ -532,6 +544,10 @@ namespace ModelLoaderInternal
 					}
 				};
 			RunParallelChunks(triangleCount, workerCount, computeBounds);
+			if (stopToken.stop_requested())
+			{
+				return {};
+			}
 
 			Bounds bounds;
 			for (const Bounds& partial : partialBounds)
@@ -572,12 +588,12 @@ namespace ModelLoaderInternal
 			}
 
 			const auto writeMesh =
-				[&triangles, &mesh, center, scale](std::size_t,
+				[&triangles, &mesh, center, scale, stopToken](std::size_t,
 					std::size_t begin,
 					std::size_t end)
 				{
 					for (std::size_t triangleIndex = begin;
-						triangleIndex < end;
+						triangleIndex < end && !stopToken.stop_requested();
 						++triangleIndex)
 					{
 						const AsciiTriangle& triangle = triangles[triangleIndex];
@@ -627,14 +643,18 @@ namespace ModelLoaderInternal
 					}
 				};
 			RunParallelChunks(triangleCount, workerCount, writeMesh);
+			if (stopToken.stop_requested())
+			{
+				FreeMeshData(mesh);
+				return {};
+			}
 
 			modelHeight = (bounds.maximum.y - bounds.minimum.y) * scale;
-			UploadMesh(&mesh, false);
-			return LoadModelFromMesh(mesh);
+			return mesh;
 		}
 	}
 
-	Model LoadStl(const std::filesystem::path& path, float& modelHeight)
+	Mesh LoadStl(const std::filesystem::path& path, float& modelHeight, std::stop_token stopToken)
 	{
 		std::ifstream file(path, std::ios::binary | std::ios::ate);
 		if (!file)
@@ -679,6 +699,11 @@ namespace ModelLoaderInternal
 			return {};
 		}
 
+		if (stopToken.stop_requested())
+		{
+			return {};
+		}
+
 		if (fileData.size() >= 84)
 		{
 			std::uint32_t triangleCount = 0;
@@ -687,7 +712,7 @@ namespace ModelLoaderInternal
 			if (triangleCount > 0 &&
 				expectedSize == fileData.size())
 			{
-				return LoadBinaryStl(std::move(fileData), modelHeight);
+				return LoadBinaryStl(std::move(fileData), modelHeight, stopToken);
 			}
 		}
 
@@ -696,8 +721,8 @@ namespace ModelLoaderInternal
 		: std::string_view(fileData.data(), fileData.size());
 		if (IsAsciiStl(contents))
 		{
-			return LoadAsciiStl(std::move(fileData), modelHeight);
+			return LoadAsciiStl(std::move(fileData), modelHeight, stopToken);
 		}
-		return LoadBinaryStl(std::move(fileData), modelHeight);
+		return LoadBinaryStl(std::move(fileData), modelHeight, stopToken);
 	}
 }

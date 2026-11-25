@@ -1,5 +1,5 @@
 #include "Lighting.h"
-#include "ViewerConfig.h"
+#include "config.h"
 
 #include "raymath.h"
 
@@ -99,13 +99,23 @@ void Lighting::ApplyTo(Model& model) const
 	}
 }
 
-void Lighting::SetCamera(const Camera3D& camera) const
+void Lighting::SetCamera(const Camera3D& camera, float angleOffset, float elevationOffset) const
 {
 	const Vector3 back = Vector3Normalize(Vector3Subtract(camera.position, camera.target));
 	const Vector3 right = Vector3Normalize(Vector3CrossProduct(camera.up, back));
 	const Vector3 up = Vector3CrossProduct(back, right);
-	const Vector3 keyLightDirection = Vector3Normalize(
-		Vector3Add(back, Vector3Subtract(Vector3Scale(up, 0.6f), Vector3Scale(right, 0.5f))));
+	Vector3 keyLightDirection = back;
+
+	if (angleOffset != DEFAULT_LIGHTING_ANGLE_OFFSET)
+	{
+		keyLightDirection = Vector3RotateByAxisAngle(keyLightDirection, up, angleOffset * DEG2RAD);
+	}
+
+	if (elevationOffset != DEFAULT_LIGHTING_ELEVATION_OFFSET)
+	{
+		const Vector3 elevationAxis = Vector3CrossProduct(keyLightDirection, up);
+		keyLightDirection = Vector3RotateByAxisAngle(keyLightDirection, elevationAxis, elevationOffset * DEG2RAD);
+	}
 
 	SetShaderValue(shader_, cameraPositionLocation_, &camera.position, SHADER_UNIFORM_VEC3);
 	SetShaderValue(shader_, keyLightDirectionLocation_, &keyLightDirection, SHADER_UNIFORM_VEC3);

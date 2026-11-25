@@ -13,7 +13,7 @@ public:
 
 	bool Initialize();
 	void ApplyTo(Model& model) const;
-	void SetCamera(const Camera3D& camera) const;
+	void SetCamera(const Camera3D& camera, float angleOffset, float elevationOffset) const;
 	void SetLevels(float brightness, float ambient) const;
 
 private:

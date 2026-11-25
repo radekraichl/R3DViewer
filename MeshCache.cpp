@@ -1,7 +1,7 @@
 #include "ModelLoaderInternal.h"
 
 #include "ApplicationPaths.h"
-#include "ViewerConfig.h"
+#include "config.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX

@@ -1,6 +1,6 @@
 #include "ModelLoaderInternal.h"
 
-#include "ViewerConfig.h"
+#include "config.h"
 #include "raymath.h"
 
 #define WIN32_LEAN_AND_MEAN

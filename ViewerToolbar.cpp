@@ -13,7 +13,7 @@
 #endif
 #pragma pop_macro("_CRT_SECURE_NO_WARNINGS")
 
-#include "ViewerConfig.h"
+#include "config.h"
 
 #include <algorithm>
 #include <cmath>
@@ -28,6 +28,7 @@ namespace
 	constexpr float ToolbarLeftMargin = 16.0f;
 	constexpr float ToolbarRightMargin = 16.0f;
 	constexpr float ButtonGap = 6.0f;
+	constexpr float ViewportArrowInset = 16.0f;
 	constexpr char OpenButtonLabel[] = "Open";
 	constexpr char RecentButtonLabel[] = "Recent";
 	constexpr char PreviousModelButtonLabel[] = "Prev";
@@ -37,19 +38,20 @@ namespace
 	constexpr char FloorColorButtonLabel[] = "Floor";
 	constexpr char ResetButtonLabel[] = "Reset view";
 	constexpr float FloorControlHeight = 24.0f;
-	constexpr float FloorSwitchWidth = 44.0f;
-	constexpr float FloorSwitchHeight = 22.0f;
+	constexpr float FloorSwitchWidth = 32.0f;
+	constexpr float FloorSwitchHeight = 16.0f;
 	constexpr float PaletteWidth = 162.0f;
 	constexpr float PaletteHeight = 166.0f;
-	constexpr float FloorPaletteHeight = 194.0f;
+	constexpr float FloorPaletteHeight = 246.0f;
 	constexpr float PaletteGridPadding = 10.0f;
 	constexpr float PaletteGridTop = 12.0f;
 	constexpr float FloorControlGap = 8.0f;
 	constexpr float LightingPopupWidth = 220.0f;
 	constexpr float LightingSliderRowHeight = 54.0f;
 	constexpr float LightingPopupPadding = 12.0f;
-	constexpr float LightingResetTop = 64.0f + LightingSliderRowHeight;
-	constexpr float LightingPopupHeight = LightingResetTop + TOOLBAR_BUTTON_HEIGHT + LightingPopupPadding;
+	constexpr int LightingSliderCount = 4;
+	constexpr float LightingResetTop = 64.0f + (LightingSliderCount - 1) * LightingSliderRowHeight;
+	constexpr float LightingPopupHeight = LightingResetTop + TOOLBAR_BUTTON_HEIGHT + 6.0f;
 	constexpr float RecentMenuMinWidth = 300.0f;
 	constexpr float RecentMenuPadding = 10.0f;
 	constexpr float RecentItemHeight = 28.0f;
@@ -93,6 +95,42 @@ namespace
 		DrawTextEx(GuiGetFont(), text, position, GUI_FONT_SIZE, spacing, color);
 	}
 
+	Vector2 GetViewportArrowCenter(bool next)
+	{
+		const float inset = ViewportArrowInset + VIEWPORT_NAVIGATION_ARROW_RADIUS;
+		return { next ? GetScreenWidth() - inset : inset,
+			(ToolbarHeight + GetScreenHeight() - FilenameBarHeight) * 0.5f };
+	}
+
+	bool IsViewportArrowHovered(Vector2 mousePosition, bool next)
+	{
+		return CheckCollisionPointCircle(mousePosition, GetViewportArrowCenter(next), VIEWPORT_NAVIGATION_ARROW_RADIUS);
+	}
+
+	void DrawViewportArrow(Vector2 mousePosition, bool next, bool enabled)
+	{
+		const Vector2 center = GetViewportArrowCenter(next);
+		const Color background = !enabled ? Color{ 42, 42, 42, 255 }
+			: IsViewportArrowHovered(mousePosition, next) ? Color{ 76, 76, 76, 255 }
+			: Color{ 52, 52, 52, 255 };
+		const Color foreground = enabled ? Color{ 210, 210, 210, 255 } : Color{ 110, 110, 110, 255 };
+		const float direction = (next ? 1.0f : -1.0f) * (VIEWPORT_NAVIGATION_ARROW_RADIUS / 18.0f);
+		DrawCircleV(center, VIEWPORT_NAVIGATION_ARROW_RADIUS, background);
+		DrawTriangle({ center.x + direction * 7.0f, center.y },
+			{ center.x - direction * 5.0f, center.y - direction * 7.0f },
+			{ center.x - direction * 5.0f, center.y + direction * 7.0f },
+			foreground);
+	}
+
+	void DrawPopupRectangle(Rectangle bounds, Color color)
+	{
+		const float shortestSide = std::min(bounds.width, bounds.height);
+		const float roundness = shortestSide > 0.0f
+			? std::clamp(2.0f * TOOLBAR_POPUP_CORNER_RADIUS / shortestSide, 0.0f, 1.0f)
+			: 0.0f;
+		DrawRectangleRounded(bounds, roundness, 8, color);
+	}
+
 	void DrawButton(
 		const Rectangle bounds,
 		const char* text,
@@ -121,11 +159,17 @@ int ViewerToolbar::GetMinimumWidth()
 		ButtonGap * 7.0f + ToolbarRightMargin);
 }
 
-ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor,
-	float& lightingBrightness, float& lightingAmbient)
+ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor, float& floorOpacity,
+	float& lightingBrightness, float& lightingAmbient, float& lightingAngleOffset, float& lightingElevationOffset)
 {
 	ToolbarUpdate update;
 	const Vector2 mousePosition = GetMousePosition();
+	const bool viewportNavigationActive = !recentMenuOpen_ && activePopup_ == ActivePopup::None;
+	const bool previousArrowHovered = viewportNavigationActive && hasPreviousModel_ &&
+		IsViewportArrowHovered(mousePosition, false);
+	const bool nextArrowHovered = viewportNavigationActive && hasNextModel_ &&
+		IsViewportArrowHovered(mousePosition, true);
+	update.pointerOverToolbar = previousArrowHovered || nextArrowHovered;
 
 	if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
 	{
@@ -158,13 +202,13 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor,
 		}
 
 		if (!clickHandled && hasPreviousModel_ &&
-			CheckCollisionPointRec(mousePosition, GetPreviousModelButtonBounds()))
+			(previousArrowHovered || CheckCollisionPointRec(mousePosition, GetPreviousModelButtonBounds())))
 		{
 			update.previousModelRequested = true;
 			activePopup_ = ActivePopup::None;
 		}
 		else if (!clickHandled && hasNextModel_ &&
-			CheckCollisionPointRec(mousePosition, GetNextModelButtonBounds()))
+			(nextArrowHovered || CheckCollisionPointRec(mousePosition, GetNextModelButtonBounds())))
 		{
 			update.nextModelRequested = true;
 			activePopup_ = ActivePopup::None;
@@ -207,13 +251,17 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor,
 			if (CheckCollisionPointRec(mousePosition, GetLightingResetButtonBounds()))
 			{
 				update.lightingChanged = lightingBrightness != DEFAULT_LIGHTING_BRIGHTNESS ||
-					lightingAmbient != DEFAULT_LIGHTING_AMBIENT;
+					lightingAmbient != DEFAULT_LIGHTING_AMBIENT ||
+					lightingAngleOffset != DEFAULT_LIGHTING_ANGLE_OFFSET ||
+					lightingElevationOffset != DEFAULT_LIGHTING_ELEVATION_OFFSET;
 				lightingBrightness = DEFAULT_LIGHTING_BRIGHTNESS;
 				lightingAmbient = DEFAULT_LIGHTING_AMBIENT;
+				lightingAngleOffset = DEFAULT_LIGHTING_ANGLE_OFFSET;
+				lightingElevationOffset = DEFAULT_LIGHTING_ELEVATION_OFFSET;
 			}
 			else if (CheckCollisionPointRec(mousePosition, GetLightingPopupBounds()))
 			{
-				for (int row = 0; row < 2; ++row)
+				for (int row = 0; row < LightingSliderCount; ++row)
 				{
 					if (CheckCollisionPointRec(mousePosition, GetLightingSliderBounds(row)))
 					{
@@ -257,6 +305,11 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor,
 				update.floorColorChanged =
 					activePopup_ == ActivePopup::Floor && changed;
 			}
+			else if (activePopup_ == ActivePopup::Floor &&
+				CheckCollisionPointRec(mousePosition, GetFloorOpacitySliderBounds()))
+			{
+				draggingFloorOpacity_ = true;
+			}
 			else if (!CheckCollisionPointRec(mousePosition, paletteBounds))
 			{
 				activePopup_ = ActivePopup::None;
@@ -278,6 +331,18 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor,
 		}
 	}
 
+	if (draggingFloorOpacity_)
+	{
+		const Rectangle slider = GetFloorOpacitySliderBounds();
+		floorOpacity = std::clamp((mousePosition.x - slider.x) / slider.width, 0.0f, 1.0f);
+		update.pointerOverToolbar = true;
+		if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
+		{
+			draggingFloorOpacity_ = false;
+			update.floorOpacityChanged = true;
+		}
+	}
+
 	update.pointerOverToolbar = update.pointerOverToolbar ||
 		CheckCollisionPointRec(mousePosition, GetBounds());
 	if (recentMenuOpen_)
@@ -295,9 +360,17 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor,
 			{
 				lightingBrightness = std::lerp(MIN_LIGHTING_BRIGHTNESS, MAX_LIGHTING_BRIGHTNESS, amount);
 			}
-			else
+			else if (draggedLightingSlider_ == 1)
 			{
 				lightingAmbient = std::lerp(MIN_LIGHTING_AMBIENT, MAX_LIGHTING_AMBIENT, amount);
+			}
+			else if (draggedLightingSlider_ == 2)
+			{
+				lightingAngleOffset = std::lerp(MIN_LIGHTING_ANGLE_OFFSET, MAX_LIGHTING_ANGLE_OFFSET, amount);
+			}
+			else
+			{
+				lightingElevationOffset = std::lerp(MIN_LIGHTING_ELEVATION_OFFSET, MAX_LIGHTING_ELEVATION_OFFSET, amount);
 			}
 			update.pointerOverToolbar = true;
 			if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))
@@ -360,10 +433,13 @@ void ViewerToolbar::CloseRecentMenu()
 	recentMenuOpen_ = false;
 }
 
-void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
-	float lightingBrightness, float lightingAmbient) const
+void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor, float floorOpacity,
+	float lightingBrightness, float lightingAmbient, float lightingAngleOffset, float lightingElevationOffset) const
 {
 	const Vector2 mousePosition = GetMousePosition();
+	DrawViewportArrow(mousePosition, false, hasPreviousModel_);
+	DrawViewportArrow(mousePosition, true, hasNextModel_);
+
 	DrawRectangle(0, 0, GetScreenWidth(), static_cast<int>(ToolbarHeight),
 		{ 34, 37, 44, 255 });
 	DrawLine(0, static_cast<int>(ToolbarHeight) - 1, GetScreenWidth(),
@@ -398,7 +474,7 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
 	if (activePopup_ == ActivePopup::Lighting)
 	{
 		const Rectangle popup = GetLightingPopupBounds();
-		DrawRectangleRounded(popup, 0.12f, 8, { 34, 37, 44, 255 });
+		DrawPopupRectangle(popup, { 34, 37, 44, 255 });
 		const auto drawSlider = [&](int row, const char* label, const std::string& readout,
 			float value, float minimum, float maximum)
 			{
@@ -420,6 +496,14 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
 		drawSlider(0, "Brightness", brightness, lightingBrightness, MIN_LIGHTING_BRIGHTNESS,
 			MAX_LIGHTING_BRIGHTNESS);
 		drawSlider(1, "Shadows", shadows, lightingAmbient, MIN_LIGHTING_AMBIENT, MAX_LIGHTING_AMBIENT);
+		const long angleOffset = std::lround(lightingAngleOffset);
+		const std::string angle = (angleOffset > 0 ? "+" : "") + std::to_string(angleOffset) + "\xC2\xB0";
+		drawSlider(2, "Light angle", angle, lightingAngleOffset, MIN_LIGHTING_ANGLE_OFFSET,
+			MAX_LIGHTING_ANGLE_OFFSET);
+		const long elevationOffset = std::lround(lightingElevationOffset);
+		const std::string elevation = (elevationOffset > 0 ? "+" : "") + std::to_string(elevationOffset) + "\xC2\xB0";
+		drawSlider(3, "Light elevation", elevation, lightingElevationOffset, MIN_LIGHTING_ELEVATION_OFFSET,
+			MAX_LIGHTING_ELEVATION_OFFSET);
 		const Rectangle reset = GetLightingResetButtonBounds();
 		DrawButton(reset, "Reset", CheckCollisionPointRec(mousePosition, reset), true);
 	}
@@ -434,7 +518,7 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
 		const Color selectedColor = activePopup_ == ActivePopup::Model
 			? modelColor
 			: floorColor;
-		DrawRectangleRounded(paletteBounds, 0.05f, 8, { 34, 37, 44, 255 });
+		DrawPopupRectangle(paletteBounds, { 34, 37, 44, 255 });
 		for (int row = 0; row < 8; ++row)
 		{
 			for (int column = 0; column < 8; ++column)
@@ -464,15 +548,23 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
 
 		if (floorPalette)
 		{
+			const Rectangle slider = GetFloorOpacitySliderBounds();
+			const float labelY = slider.y - 22.0f;
+			DrawGuiText("Opacity", { slider.x, labelY }, RAYWHITE);
+			const float centerY = slider.y + slider.height * 0.5f;
+			DrawRectangleRec({ slider.x, centerY - 2.0f, slider.width, 4.0f }, { 90, 90, 90, 255 });
+			DrawCircleV({ slider.x + slider.width * floorOpacity, centerY }, 7.0f, RAYWHITE);
+
 			const Rectangle floorControlBounds = GetFloorControlBounds();
-			GuiLabel({ floorControlBounds.x + 4.0f, floorControlBounds.y,
-					  90.0f, floorControlBounds.height }, "Show floor");
+			DrawGuiText("Show floor",
+				{ floorControlBounds.x, floorControlBounds.y + (floorControlBounds.height - GUI_FONT_SIZE) * 0.5f },
+				RAYWHITE);
 			const Rectangle floorSwitchBounds = GetFloorSwitchBounds();
 			DrawRectangleRounded(floorSwitchBounds, 1.0f, 8,
 				floorControlEnabled_
-				? (showFloor_ ? Color{ 52, 126, 210, 255 }
-					: Color{ 90, 95, 105, 255 })
-				: Color{ 75, 80, 88, 255 });
+				? (showFloor_ ? Color{ 105, 105, 105, 255 }
+					: Color{ 65, 65, 65, 255 })
+				: Color{ 55, 55, 55, 255 });
 			const float knobCenterX = showFloor_
 				? floorSwitchBounds.x + floorSwitchBounds.width -
 				floorSwitchBounds.height * 0.5f
@@ -487,7 +579,7 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
 	if (recentMenuOpen_)
 	{
 		const Rectangle menuBounds = GetRecentMenuBounds();
-		DrawRectangleRounded(menuBounds, 0.04f, 8, { 34, 37, 44, 255 });
+		DrawPopupRectangle(menuBounds, { 34, 37, 44, 255 });
 		if (recentFilenames_.empty())
 		{
 			DrawGuiText("No recent files.",
@@ -501,7 +593,15 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor,
 			const bool hovered = CheckCollisionPointRec(mousePosition, itemBounds);
 			if (hovered)
 			{
-				DrawRectangleRec(itemBounds, { 47, 111, 190, 255 });
+				const Color hoverColor{ 47, 111, 190, 255 };
+				if (index == 0 || index + 1 == recentFilenames_.size())
+				{
+					DrawPopupRectangle(itemBounds, hoverColor);
+				}
+				else
+				{
+					DrawRectangleRec(itemBounds, hoverColor);
+				}
 			}
 
 			const float textWidth = itemBounds.width - 2.0f * RecentMenuPadding;
@@ -648,11 +748,18 @@ Rectangle ViewerToolbar::GetFloorColorButtonBounds() const
 
 Rectangle ViewerToolbar::GetFloorControlBounds() const
 {
+	const Rectangle slider = GetFloorOpacitySliderBounds();
+	return { slider.x, slider.y + slider.height + FloorControlGap,
+			slider.width, FloorControlHeight };
+}
+
+Rectangle ViewerToolbar::GetFloorOpacitySliderBounds() const
+{
 	const Rectangle paletteBounds = GetPaletteBounds(
 		GetFloorColorButtonBounds(), true);
 	const Rectangle gridBounds = GetPaletteGridBounds(paletteBounds);
-	return { gridBounds.x, gridBounds.y + gridBounds.height + FloorControlGap,
-			gridBounds.width, FloorControlHeight };
+	return { gridBounds.x, gridBounds.y + gridBounds.height + FloorControlGap + 22.0f,
+		gridBounds.width, 24.0f };
 }
 
 Rectangle ViewerToolbar::GetFloorSwitchBounds() const

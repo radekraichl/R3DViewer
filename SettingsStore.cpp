@@ -59,7 +59,7 @@ namespace
 		return true;
 	}
 
-	float ParseLightingLevel(const std::string& value, float minimum, float maximum, float fallback)
+	float ParseFloatInRange(const std::string& value, float minimum, float maximum, float fallback)
 	{
 		float level = 0.0f;
 		const char* const end = value.data() + value.size();
@@ -216,15 +216,29 @@ ViewerSettings SettingsStore::Load() const
 		{
 			invalidFloorColor = !ParseColor(value, settings.floorColor);
 		}
+		else if (key == "floorOpacity")
+		{
+			settings.floorOpacity = ParseFloatInRange(value, 0.0f, 1.0f, DEFAULT_FLOOR_OPACITY);
+		}
 		else if (key == "lightingBrightness")
 		{
-			settings.lightingBrightness = ParseLightingLevel(value,
+			settings.lightingBrightness = ParseFloatInRange(value,
 				MIN_LIGHTING_BRIGHTNESS, MAX_LIGHTING_BRIGHTNESS, DEFAULT_LIGHTING_BRIGHTNESS);
 		}
 		else if (key == "lightingAmbient")
 		{
-			settings.lightingAmbient = ParseLightingLevel(value,
+			settings.lightingAmbient = ParseFloatInRange(value,
 				MIN_LIGHTING_AMBIENT, MAX_LIGHTING_AMBIENT, DEFAULT_LIGHTING_AMBIENT);
+		}
+		else if (key == "lightingAngleOffset")
+		{
+			settings.lightingAngleOffset = ParseFloatInRange(value,
+				MIN_LIGHTING_ANGLE_OFFSET, MAX_LIGHTING_ANGLE_OFFSET, DEFAULT_LIGHTING_ANGLE_OFFSET);
+		}
+		else if (key == "lightingElevationOffset")
+		{
+			settings.lightingElevationOffset = ParseFloatInRange(value,
+				MIN_LIGHTING_ELEVATION_OFFSET, MAX_LIGHTING_ELEVATION_OFFSET, DEFAULT_LIGHTING_ELEVATION_OFFSET);
 		}
 		else if (key == "lastModelPath")
 		{
@@ -303,8 +317,11 @@ bool SettingsStore::Save(const ViewerSettings& settings) const
 		<< ',' << static_cast<unsigned int>(settings.floorColor.g)
 		<< ',' << static_cast<unsigned int>(settings.floorColor.b)
 		<< ',' << static_cast<unsigned int>(settings.floorColor.a)
+		<< "\nfloorOpacity=" << settings.floorOpacity
 		<< "\nlightingBrightness=" << settings.lightingBrightness
 		<< "\nlightingAmbient=" << settings.lightingAmbient
+		<< "\nlightingAngleOffset=" << settings.lightingAngleOffset
+		<< "\nlightingElevationOffset=" << settings.lightingElevationOffset
 		<< "\nlastModelPath=" << settings.lastModelPath
 		<< "\nrecentFilesCount=" << settings.recentFilesCount << '\n';
 	const std::size_t recentCount = std::min(

@@ -1,6 +1,6 @@
 #include "ViewerApplication.h"
 #include "ModelLoaderInternal.h"
-#include "ViewerConfig.h"
+#include "config.h"
 
 #include "raylib.h"
 #include "raygui.h"
@@ -547,8 +547,8 @@ void ViewerApplication::Update()
 	}
 
 	const ToolbarUpdate toolbarUpdate =
-		toolbar_.Update(settings_.modelColor, settings_.floorColor,
-			settings_.lightingBrightness, settings_.lightingAmbient);
+		toolbar_.Update(settings_.modelColor, settings_.floorColor, settings_.floorOpacity,
+			settings_.lightingBrightness, settings_.lightingAmbient, settings_.lightingAngleOffset, settings_.lightingElevationOffset);
 	if (toolbarUpdate.recentFileIndex >= 0 &&
 		static_cast<std::size_t>(toolbarUpdate.recentFileIndex) <
 		settings_.recentModelPaths.size())
@@ -584,10 +584,10 @@ void ViewerApplication::Update()
 		settings_.showFloor = toolbar_.ShouldDrawFloor();
 	}
 	const bool settingsChanged = toolbarUpdate.floorChanged ||
-		toolbarUpdate.modelColorChanged || toolbarUpdate.floorColorChanged ||
+		toolbarUpdate.modelColorChanged || toolbarUpdate.floorColorChanged || toolbarUpdate.floorOpacityChanged ||
 		toolbarUpdate.lightingChanged;
 	settingsDirty_ = settingsDirty_ || settingsChanged;
-	if (toolbarUpdate.resetViewRequested)
+	if (toolbarUpdate.resetViewRequested || IsKeyPressed(KEY_R))
 	{
 		camera_.ResetView();
 	}
@@ -644,12 +644,14 @@ void ViewerApplication::Draw() const
 	}
 
 	const Camera3D camera = camera_.GetCamera();
-	lighting_.SetCamera(camera);
+	lighting_.SetCamera(camera, settings_.lightingAngleOffset, settings_.lightingElevationOffset);
 	lighting_.SetLevels(settings_.lightingBrightness, settings_.lightingAmbient);
 	BeginMode3D(camera);
-	if (!modelLoaded_ || toolbar_.ShouldDrawFloor())
+	if (settings_.floorOpacity > 0.0f && (!modelLoaded_ || toolbar_.ShouldDrawFloor()))
 	{
-		DrawFloorGrid(settings_.floorColor);
+		Color floorColor = settings_.floorColor;
+		floorColor.a = static_cast<unsigned char>(std::lround(floorColor.a * settings_.floorOpacity));
+		DrawFloorGrid(floorColor);
 	}
 	if (modelLoaded_)
 	{
@@ -659,7 +661,7 @@ void ViewerApplication::Draw() const
 
 	const std::string filename = modelLoaded_ ? PathToUtf8(modelPath_.filename()) : std::string{};
 	toolbar_.DrawFilenameBar(filename.c_str());
-	toolbar_.Draw(settings_.modelColor, settings_.floorColor,
-		settings_.lightingBrightness, settings_.lightingAmbient);
+	toolbar_.Draw(settings_.modelColor, settings_.floorColor, settings_.floorOpacity,
+		settings_.lightingBrightness, settings_.lightingAmbient, settings_.lightingAngleOffset, settings_.lightingElevationOffset);
 	EndDrawing();
 }

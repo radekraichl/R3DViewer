@@ -1,7 +1,16 @@
 /.vs/
+*.suo
+*.vcxproj.user
+
+# MSBuild output
+[Dd]ebug/
+[Rr]elease/
 /x64/
+/x86/
+/Win32/
 /R3DViewer/x64/
 /STLViewer/x64/
+
+# vcpkg
 /vcpkg_installed/
-*.vcxproj.user
 vcpkg.json.bak

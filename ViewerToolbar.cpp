@@ -13,10 +13,12 @@
 #endif
 #pragma pop_macro("_CRT_SECURE_NO_WARNINGS")
 
-#include "config.h"
+#include "Config.h"
 
 #include <algorithm>
 #include <cmath>
+#include <format>
+#include <initializer_list>
 #include <string>
 
 namespace
@@ -25,10 +27,13 @@ namespace
 	constexpr int FilenameBarHeight = GUI_FONT_SIZE + 8;
 	constexpr int FilenameBarPadding = 12;
 	constexpr float ToolbarHeight = TOOLBAR_BUTTON_HEIGHT + ToolbarVerticalMargin * 2.0f;
-	constexpr float ToolbarLeftMargin = 16.0f;
-	constexpr float ToolbarRightMargin = 16.0f;
+	constexpr float SideMargin = 8.0f;
 	constexpr float ButtonGap = 6.0f;
-	constexpr float ViewportArrowInset = 16.0f;
+	constexpr float MenuButtonWidth = 32.0f;
+	constexpr float CachePopupPadding = 12.0f;
+	constexpr char ClearCacheButtonLabel[] = "Clear cache";
+	constexpr char AboutButtonLabel[] = "About";
+	constexpr char ClearCacheErrorLabel[] = "Could not clear cache";
 	constexpr char OpenButtonLabel[] = "Open";
 	constexpr char RecentButtonLabel[] = "Recent";
 	constexpr char PreviousModelButtonLabel[] = "Prev";
@@ -37,11 +42,30 @@ namespace
 	constexpr char ModelColorButtonLabel[] = "Model";
 	constexpr char FloorColorButtonLabel[] = "Floor";
 	constexpr char ResetButtonLabel[] = "Reset view";
+	constexpr char ErrorDialogTitle[] = "Unable to open file";
+	constexpr char DialogButtonLabel[] = "OK";
+	constexpr float DialogPadding = 20.0f;
+	constexpr float DialogLineHeight = GUI_FONT_SIZE + 8.0f;
+	constexpr float DialogButtonMinWidth = 100.0f;
+	constexpr std::initializer_list<const char*> AboutLines{
+		"R3DViewer",
+		"2026 - Radek Raichl",
+		"Codex CLI, Copilot CLI, ChatGPT, Claude",
+		"\n",
+		"radekraichl@gmail.com",
+		"github.com/radekraichl",
+		"\n",
+		"PolyForm Noncommercial License 1.0.0",
+		"Noncommercial use, modification and sharing",
+		"\n"
+	};
 	constexpr float FloorControlHeight = 24.0f;
 	constexpr float FloorSwitchWidth = 32.0f;
 	constexpr float FloorSwitchHeight = 16.0f;
 	constexpr float PaletteWidth = 162.0f;
 	constexpr float PaletteHeight = 166.0f;
+	constexpr float ModelInfoGap = 8.0f;
+	constexpr float ModelInfoLineHeight = GUI_FONT_SIZE + ModelInfoGap;
 	constexpr float FloorPaletteHeight = 246.0f;
 	constexpr float PaletteGridPadding = 10.0f;
 	constexpr float PaletteGridTop = 12.0f;
@@ -55,6 +79,13 @@ namespace
 	constexpr float RecentMenuMinWidth = 300.0f;
 	constexpr float RecentMenuPadding = 10.0f;
 	constexpr float RecentItemHeight = 28.0f;
+	constexpr float RecentRemoveWidth = RecentItemHeight;
+
+	Rectangle GetRecentRemoveBounds(Rectangle itemBounds)
+	{
+		itemBounds.width = std::min(itemBounds.width, RecentRemoveWidth);
+		return itemBounds;
+	}
 	constexpr float ColorGridCellSize = 16.0f;
 	constexpr float ColorGridCellGap = 2.0f;
 	constexpr float ColorGridCellPitch = ColorGridCellSize + ColorGridCellGap;
@@ -82,9 +113,36 @@ namespace
 		return MeasureTextEx(GuiGetFont(), text, GUI_FONT_SIZE, spacing).x;
 	}
 
+	std::string FormatMeshCount(std::size_t count)
+	{
+		if (count >= 1'000'000)
+		{
+			return std::format("{:.2f}M", count / 1'000'000.0);
+		}
+		if (count >= 1'000)
+		{
+			return std::format("{:.2f}K", count / 1'000.0);
+		}
+		return std::format("{}", count);
+	}
+
 	float GetButtonWidth(const char* label)
 	{
 		return std::ceil(MeasureGuiText(label) + 2.0f * TOOLBAR_BUTTON_HORIZONTAL_PADDING);
+	}
+
+	float GetDialogHeight(std::size_t lineCount)
+	{
+		return 2.0f * DialogPadding + lineCount * DialogLineHeight + TOOLBAR_BUTTON_HEIGHT;
+	}
+
+	Rectangle GetDialogButtonBounds(float height)
+	{
+		const float width = std::max(DialogButtonMinWidth, GetButtonWidth(DialogButtonLabel));
+		return { std::round((GetScreenWidth() - width) * 0.5f),
+			std::round((GetScreenHeight() + height) * 0.5f) -
+				DialogPadding - TOOLBAR_BUTTON_HEIGHT,
+			width, TOOLBAR_BUTTON_HEIGHT };
 	}
 
 	void DrawGuiText(const char* text, Vector2 position, Color color)
@@ -97,7 +155,7 @@ namespace
 
 	Vector2 GetViewportArrowCenter(bool next)
 	{
-		const float inset = ViewportArrowInset + VIEWPORT_NAVIGATION_ARROW_RADIUS;
+		const float inset = SideMargin + VIEWPORT_NAVIGATION_ARROW_RADIUS;
 		return { next ? GetScreenWidth() - inset : inset,
 			(ToolbarHeight + GetScreenHeight() - FilenameBarHeight) * 0.5f };
 	}
@@ -112,7 +170,7 @@ namespace
 		const Vector2 center = GetViewportArrowCenter(next);
 		const Color background = !enabled ? Color{ 42, 42, 42, 255 }
 			: IsViewportArrowHovered(mousePosition, next) ? Color{ 76, 76, 76, 255 }
-			: Color{ 52, 52, 52, 255 };
+		: Color{ 52, 52, 52, 255 };
 		const Color foreground = enabled ? Color{ 210, 210, 210, 255 } : Color{ 110, 110, 110, 255 };
 		const float direction = (next ? 1.0f : -1.0f) * (VIEWPORT_NAVIGATION_ARROW_RADIUS / 18.0f);
 		DrawCircleV(center, VIEWPORT_NAVIGATION_ARROW_RADIUS, background);
@@ -148,15 +206,73 @@ namespace
 			{ bounds.x + (bounds.width - MeasureGuiText(text)) * 0.5f,
 			  bounds.y + (bounds.height - GUI_FONT_SIZE) * 0.5f }, textColor);
 	}
+	bool IsDialogDismissed(std::size_t lineCount)
+	{
+		return IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_ENTER) ||
+			IsKeyPressed(KEY_KP_ENTER) ||
+			(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+				CheckCollisionPointRec(GetMousePosition(), GetDialogButtonBounds(GetDialogHeight(lineCount))));
+	}
+
+	void DrawDialog(std::initializer_list<const char*> lines, Color titleColor)
+	{
+		float contentWidth = DialogButtonMinWidth;
+		for (const char* line : lines)
+		{
+			contentWidth = std::max(contentWidth, MeasureGuiText(line));
+		}
+		const float width = std::ceil(contentWidth) + 2.0f * DialogPadding;
+		const float height = GetDialogHeight(lines.size());
+		const Rectangle bounds{ std::round((GetScreenWidth() - width) * 0.5f),
+			std::round((GetScreenHeight() - height) * 0.5f), width, height };
+		DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), { 0, 0, 0, 140 });
+		DrawPopupRectangle(bounds, { 34, 37, 44, 255 });
+		float y = bounds.y + DialogPadding;
+		Color lineColor = titleColor;
+		for (const char* line : lines)
+		{
+			DrawGuiText(line, { bounds.x + (bounds.width - MeasureGuiText(line)) * 0.5f, y }, lineColor);
+			y += DialogLineHeight;
+			lineColor = RAYWHITE;
+		}
+		const Rectangle buttonBounds = GetDialogButtonBounds(height);
+		DrawButton(buttonBounds, DialogButtonLabel,
+			CheckCollisionPointRec(GetMousePosition(), buttonBounds), true);
+	}
+}
+
+bool ViewerToolbar::IsErrorDialogDismissed()
+{
+	return IsDialogDismissed(2);
+}
+
+void ViewerToolbar::DrawErrorDialog(const char* message)
+{
+	DrawDialog({ ErrorDialogTitle, message }, { 255, 130, 130, 255 });
+}
+
+bool ViewerToolbar::IsAboutOpen() const
+{
+	return aboutOpen_;
+}
+
+void ViewerToolbar::UpdateAboutDialog()
+{
+	aboutOpen_ = !IsDialogDismissed(AboutLines.size());
+}
+
+void ViewerToolbar::DrawAboutDialog() const
+{
+	DrawDialog(AboutLines, RAYWHITE);
 }
 
 int ViewerToolbar::GetMinimumWidth()
 {
-	return static_cast<int>(ToolbarLeftMargin + GetButtonWidth(OpenButtonLabel) + GetButtonWidth(RecentButtonLabel) +
+	return static_cast<int>(SideMargin + MenuButtonWidth + GetButtonWidth(OpenButtonLabel) + GetButtonWidth(RecentButtonLabel) +
 		GetButtonWidth(PreviousModelButtonLabel) + GetButtonWidth(NextModelButtonLabel) +
 		GetButtonWidth(LightingButtonLabel) + GetButtonWidth(ModelColorButtonLabel) +
 		GetButtonWidth(FloorColorButtonLabel) + GetButtonWidth(ResetButtonLabel) +
-		ButtonGap * 7.0f + ToolbarRightMargin);
+		ButtonGap * 8.0f + SideMargin);
 }
 
 ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor, float& floorOpacity,
@@ -186,8 +302,13 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor, float&
 				update.pointerOverToolbar = true;
 				for (std::size_t index = 0; index < recentFilenames_.size(); ++index)
 				{
-					if (CheckCollisionPointRec(
-						mousePosition, GetRecentFileBounds(index)))
+					const Rectangle itemBounds = GetRecentFileBounds(index);
+					if (CheckCollisionPointRec(mousePosition, GetRecentRemoveBounds(itemBounds)))
+					{
+						update.removeRecentFileIndex = static_cast<int>(index);
+						break;
+					}
+					if (CheckCollisionPointRec(mousePosition, itemBounds))
 					{
 						update.recentFileIndex = static_cast<int>(index);
 						break;
@@ -212,6 +333,12 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor, float&
 		{
 			update.nextModelRequested = true;
 			activePopup_ = ActivePopup::None;
+		}
+		else if (!clickHandled &&
+			CheckCollisionPointRec(mousePosition, GetMenuButtonBounds()))
+		{
+			update.cacheMenuOpened = activePopup_ != ActivePopup::Cache;
+			activePopup_ = update.cacheMenuOpened ? ActivePopup::Cache : ActivePopup::None;
 		}
 		else if (!clickHandled &&
 			CheckCollisionPointRec(mousePosition, GetOpenButtonBounds()))
@@ -245,6 +372,24 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor, float&
 			activePopup_ = activePopup_ == ActivePopup::Floor
 				? ActivePopup::None
 				: ActivePopup::Floor;
+		}
+		else if (!clickHandled && activePopup_ == ActivePopup::Cache)
+		{
+			if (CheckCollisionPointRec(mousePosition, GetAboutButtonBounds()))
+			{
+				aboutOpen_ = true;
+				update.pointerOverToolbar = true;
+				activePopup_ = ActivePopup::None;
+			}
+			else if (CheckCollisionPointRec(mousePosition, GetCachePopupBounds()))
+			{
+				update.clearCacheRequested = cacheCanClear_ &&
+					CheckCollisionPointRec(mousePosition, GetClearCacheButtonBounds());
+			}
+			else
+			{
+				activePopup_ = ActivePopup::None;
+			}
 		}
 		else if (!clickHandled && activePopup_ == ActivePopup::Lighting)
 		{
@@ -350,7 +495,12 @@ ToolbarUpdate ViewerToolbar::Update(Color& modelColor, Color& floorColor, float&
 		update.pointerOverToolbar = update.pointerOverToolbar ||
 			CheckCollisionPointRec(mousePosition, GetRecentMenuBounds());
 	}
-	if (activePopup_ == ActivePopup::Lighting)
+	if (activePopup_ == ActivePopup::Cache)
+	{
+		update.pointerOverToolbar = update.pointerOverToolbar ||
+			CheckCollisionPointRec(mousePosition, GetCachePopupBounds());
+	}
+	else if (activePopup_ == ActivePopup::Lighting)
 	{
 		if (draggedLightingSlider_ >= 0)
 		{
@@ -413,6 +563,40 @@ void ViewerToolbar::SetModelNavigationState(
 	hasNextModel_ = hasNextModel;
 }
 
+void ViewerToolbar::SetModelMeshCounts(std::size_t triangleCount, std::size_t vertexCount)
+{
+	if (vertexCount == 0)
+	{
+		modelTriangleValue_.clear();
+		modelVertexValue_.clear();
+		return;
+	}
+	modelTriangleValue_ = FormatMeshCount(triangleCount);
+	modelVertexValue_ = FormatMeshCount(vertexCount);
+}
+
+void ViewerToolbar::SetCacheInfo(std::optional<std::uintmax_t> bytes, bool clearFailed)
+{
+	cacheClearFailed_ = clearFailed;
+	cacheCanClear_ = !bytes || *bytes > 0;
+	if (!bytes)
+	{
+		cacheSizeLabel_ = "Cache size unavailable";
+	}
+	else if (*bytes >= 1024 * 1024)
+	{
+		cacheSizeLabel_ = std::format("Cache {:.2f} MiB", *bytes / (1024.0 * 1024.0));
+	}
+	else if (*bytes >= 1024)
+	{
+		cacheSizeLabel_ = std::format("Cache {:.2f} KiB", *bytes / 1024.0);
+	}
+	else
+	{
+		cacheSizeLabel_ = std::format("Cache {} B", *bytes);
+	}
+}
+
 void ViewerToolbar::SetRecentFiles(
 	const std::vector<std::filesystem::path>& recentFiles)
 {
@@ -445,6 +629,16 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor, float
 	DrawLine(0, static_cast<int>(ToolbarHeight) - 1, GetScreenWidth(),
 		static_cast<int>(ToolbarHeight) - 1, { 65, 69, 76, 255 });
 
+	const Rectangle menuButton = GetMenuButtonBounds();
+	DrawButton(menuButton, "", CheckCollisionPointRec(mousePosition, menuButton),
+		true, activePopup_ == ActivePopup::Cache);
+	const float iconX = menuButton.x + (menuButton.width - 12.0f) * 0.5f;
+	const float iconY = menuButton.y + (menuButton.height - 10.0f) * 0.5f;
+	for (int row = 0; row < 3; ++row)
+	{
+		DrawRectangleRec({ iconX, iconY + row * 4.0f, 12.0f, 2.0f }, { 170, 170, 170, 255 });
+	}
+
 	DrawButton(GetOpenButtonBounds(), OpenButtonLabel,
 		CheckCollisionPointRec(mousePosition, GetOpenButtonBounds()), true);
 	DrawButton(GetRecentButtonBounds(), RecentButtonLabel,
@@ -471,7 +665,27 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor, float
 	DrawButton(resetButtonBounds, ResetButtonLabel, resetHovered, true,
 		resetHovered && IsMouseButtonDown(MOUSE_BUTTON_LEFT));
 
-	if (activePopup_ == ActivePopup::Lighting)
+	if (activePopup_ == ActivePopup::Cache)
+	{
+		const Rectangle popup = GetCachePopupBounds();
+		DrawPopupRectangle(popup, { 34, 37, 44, 255 });
+		const float sizeLabelX = popup.x + (popup.width - MeasureGuiText(cacheSizeLabel_.c_str())) * 0.5f;
+		DrawGuiText(cacheSizeLabel_.c_str(),
+			{ sizeLabelX, popup.y + CachePopupPadding }, RAYWHITE);
+		const Rectangle clearButton = GetClearCacheButtonBounds();
+		DrawButton(clearButton, ClearCacheButtonLabel,
+			CheckCollisionPointRec(mousePosition, clearButton), cacheCanClear_);
+		const Rectangle aboutButton = GetAboutButtonBounds();
+		DrawButton(aboutButton, AboutButtonLabel,
+			CheckCollisionPointRec(mousePosition, aboutButton), true);
+		if (cacheClearFailed_)
+		{
+			DrawGuiText(ClearCacheErrorLabel,
+				{ aboutButton.x, aboutButton.y + aboutButton.height + 8.0f },
+				{ 255, 130, 130, 255 });
+		}
+	}
+	else if (activePopup_ == ActivePopup::Lighting)
 	{
 		const Rectangle popup = GetLightingPopupBounds();
 		DrawPopupRectangle(popup, { 34, 37, 44, 255 });
@@ -546,6 +760,19 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor, float
 		}
 		DrawRectangleLinesEx(gridBounds, 1.0f, { 65, 69, 76, 255 });
 
+		if (!floorPalette && !modelTriangleValue_.empty())
+		{
+			const float infoY = gridBounds.y + gridBounds.height + ModelInfoGap;
+			const float vertexY = infoY + ModelInfoLineHeight;
+			const float valueRight = gridBounds.x + gridBounds.width;
+			DrawGuiText("Tris", { gridBounds.x, infoY }, RAYWHITE);
+			DrawGuiText("Verts", { gridBounds.x, vertexY }, RAYWHITE);
+			DrawGuiText(modelTriangleValue_.c_str(),
+				{ valueRight - MeasureGuiText(modelTriangleValue_.c_str()), infoY }, RAYWHITE);
+			DrawGuiText(modelVertexValue_.c_str(),
+				{ valueRight - MeasureGuiText(modelVertexValue_.c_str()), vertexY }, RAYWHITE);
+		}
+
 		if (floorPalette)
 		{
 			const Rectangle slider = GetFloorOpacitySliderBounds();
@@ -590,7 +817,9 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor, float
 		for (std::size_t index = 0; index < recentFilenames_.size(); ++index)
 		{
 			const Rectangle itemBounds = GetRecentFileBounds(index);
-			const bool hovered = CheckCollisionPointRec(mousePosition, itemBounds);
+			const Rectangle removeBounds = GetRecentRemoveBounds(itemBounds);
+			const bool removeHovered = CheckCollisionPointRec(mousePosition, removeBounds);
+			const bool hovered = !removeHovered && CheckCollisionPointRec(mousePosition, itemBounds);
 			if (hovered)
 			{
 				const Color hoverColor{ 47, 111, 190, 255 };
@@ -604,7 +833,17 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor, float
 				}
 			}
 
-			const float textWidth = itemBounds.width - 2.0f * RecentMenuPadding;
+			const float crossX = removeBounds.x + removeBounds.width * 0.5f;
+			const float crossY = removeBounds.y + removeBounds.height * 0.5f;
+			const float crossRadius = std::min(4.0f, removeBounds.width * 0.25f);
+			const Color crossColor = removeHovered ? Color{ 255, 130, 130, 255 } : RAYWHITE;
+			DrawLineEx({ crossX - crossRadius, crossY - crossRadius },
+				{ crossX + crossRadius, crossY + crossRadius }, 2.0f, crossColor);
+			DrawLineEx({ crossX - crossRadius, crossY + crossRadius },
+				{ crossX + crossRadius, crossY - crossRadius }, 2.0f, crossColor);
+
+			const float textX = itemBounds.x + RecentRemoveWidth + RecentMenuPadding;
+			const float textWidth = itemBounds.width - RecentRemoveWidth - 2.0f * RecentMenuPadding;
 			if (textWidth <= 0.0f)
 			{
 				continue;
@@ -612,12 +851,12 @@ void ViewerToolbar::Draw(const Color& modelColor, const Color& floorColor, float
 			const bool clipText = recentFilenameWidth_ > textWidth;
 			if (clipText)
 			{
-				BeginScissorMode(static_cast<int>(itemBounds.x + RecentMenuPadding),
+				BeginScissorMode(static_cast<int>(textX),
 					static_cast<int>(itemBounds.y), static_cast<int>(textWidth),
 					static_cast<int>(itemBounds.height));
 			}
 			DrawGuiText(recentFilenames_[index].c_str(),
-				{ itemBounds.x + RecentMenuPadding,
+				{ textX,
 				 itemBounds.y + (itemBounds.height - GUI_FONT_SIZE) * 0.5f },
 				RAYWHITE);
 			if (clipText)
@@ -673,7 +912,39 @@ Rectangle ViewerToolbar::GetNextModelButtonBounds() const
 
 Rectangle ViewerToolbar::GetOpenButtonBounds() const
 {
-	return { ToolbarLeftMargin, ToolbarVerticalMargin, GetButtonWidth(OpenButtonLabel), TOOLBAR_BUTTON_HEIGHT };
+	const Rectangle menuButton = GetMenuButtonBounds();
+	return { menuButton.x + menuButton.width + ButtonGap, ToolbarVerticalMargin,
+		GetButtonWidth(OpenButtonLabel), TOOLBAR_BUTTON_HEIGHT };
+}
+
+Rectangle ViewerToolbar::GetMenuButtonBounds() const
+{
+	return { SideMargin, ToolbarVerticalMargin, MenuButtonWidth, TOOLBAR_BUTTON_HEIGHT };
+}
+
+Rectangle ViewerToolbar::GetCachePopupBounds() const
+{
+	const float height = 2.0f * CachePopupPadding + GUI_FONT_SIZE +
+		8.0f + 2.0f * TOOLBAR_BUTTON_HEIGHT + ButtonGap;
+	const float contentWidth = std::max({ GetButtonWidth(ClearCacheButtonLabel),
+		std::ceil(MeasureGuiText(cacheSizeLabel_.c_str())),
+		cacheClearFailed_ ? std::ceil(MeasureGuiText(ClearCacheErrorLabel)) : 0.0f });
+	return { SideMargin, ToolbarHeight + 8.0f, contentWidth + 2.0f * CachePopupPadding,
+		height + (cacheClearFailed_ ? GUI_FONT_SIZE + 8.0f : 0.0f) };
+}
+
+Rectangle ViewerToolbar::GetClearCacheButtonBounds() const
+{
+	const Rectangle popup = GetCachePopupBounds();
+	return { popup.x + CachePopupPadding, popup.y + CachePopupPadding + GUI_FONT_SIZE + 8.0f,
+		popup.width - 2.0f * CachePopupPadding, TOOLBAR_BUTTON_HEIGHT };
+}
+
+Rectangle ViewerToolbar::GetAboutButtonBounds() const
+{
+	Rectangle bounds = GetClearCacheButtonBounds();
+	bounds.y += bounds.height + ButtonGap;
+	return bounds;
 }
 
 Rectangle ViewerToolbar::GetModelColorButtonBounds() const
@@ -723,10 +994,10 @@ Rectangle ViewerToolbar::GetRecentMenuBounds() const
 	const float height = static_cast<float>(
 		std::max<std::size_t>(recentFilenames_.size(), 1)) *
 		RecentItemHeight;
-	const float right = GetScreenWidth() - ToolbarRightMargin;
-	const float availableWidth = std::max(0.0f, right - ToolbarLeftMargin);
+	const float right = GetScreenWidth() - SideMargin;
+	const float availableWidth = std::max(0.0f, right - SideMargin);
 	const float desiredWidth = std::max(RecentMenuMinWidth,
-		std::ceil(recentFilenameWidth_) + 2.0f * RecentMenuPadding);
+		std::ceil(recentFilenameWidth_) + RecentRemoveWidth + 2.0f * RecentMenuPadding);
 	const float width = std::min(desiredWidth, availableWidth);
 	return { std::min(buttonBounds.x, right - width), ToolbarHeight + 8.0f, width, height };
 }
@@ -773,7 +1044,7 @@ Rectangle ViewerToolbar::GetFloorSwitchBounds() const
 Rectangle ViewerToolbar::GetResetButtonBounds() const
 {
 	const float buttonX = static_cast<float>(GetScreenWidth()) -
-		ToolbarRightMargin - GetButtonWidth(ResetButtonLabel);
+		SideMargin - GetButtonWidth(ResetButtonLabel);
 	return { buttonX, ToolbarVerticalMargin, GetButtonWidth(ResetButtonLabel), TOOLBAR_BUTTON_HEIGHT };
 }
 
@@ -781,8 +1052,10 @@ Rectangle ViewerToolbar::GetPaletteBounds(
 	const Rectangle& buttonBounds,
 	bool includeFloorControl) const
 {
+	const float modelPaletteHeight = PaletteHeight +
+		(modelTriangleValue_.empty() ? 0.0f : 2.0f * ModelInfoLineHeight);
 	return { buttonBounds.x, ToolbarHeight + 8.0f, PaletteWidth,
-			includeFloorControl ? FloorPaletteHeight : PaletteHeight };
+			includeFloorControl ? FloorPaletteHeight : modelPaletteHeight };
 }
 
 Rectangle ViewerToolbar::GetPaletteGridBounds(const Rectangle& paletteBounds) const

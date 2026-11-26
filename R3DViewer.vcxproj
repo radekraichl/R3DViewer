@@ -168,7 +168,7 @@
     <ClInclude Include="ModelLoader.h" />
     <ClInclude Include="ModelFileDialog.h" />
     <ClInclude Include="ViewerSettings.h" />
-    <ClInclude Include="config.h" />
+    <ClInclude Include="Config.h" />
     <ClInclude Include="ViewerApplication.h" />
     <ClInclude Include="ViewerToolbar.h" />
     <ClInclude Include="ViewerWindow.h" />

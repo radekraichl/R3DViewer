@@ -44,7 +44,7 @@
     <ClInclude Include="ModelLoaderInternal.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="config.h">
+    <ClInclude Include="Config.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
   </ItemGroup>

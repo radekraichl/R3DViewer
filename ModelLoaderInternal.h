@@ -16,6 +16,7 @@ enum class MeshCacheFormat { ThreeMf, Step };
 using MeshDecoder = Mesh (*)(const std::filesystem::path&, float&, std::stop_token);
 void TrimGeometryCache();
 std::optional<std::uintmax_t> GetGeometryCacheSize();
+bool ClearGeometryCache();
 Mesh LoadCachedMesh(const std::filesystem::path& path, float& modelHeight,
     MeshCacheFormat format, MeshDecoder decode, std::stop_token stopToken);
 

@@ -1,7 +1,7 @@
 #include "ModelLoaderInternal.h"
 
 #include "ApplicationPaths.h"
-#include "config.h"
+#include "Config.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -500,8 +500,12 @@ namespace ModelLoaderInternal
 
 		std::uintmax_t total = 0;
 		std::error_code error;
-		for (std::filesystem::directory_iterator it(directory, error), end;
-			!error && it != end; it.increment(error))
+		std::filesystem::directory_iterator it(directory, error), end;
+		if (error == std::errc::no_such_file_or_directory)
+		{
+			return 0;
+		}
+		for (; !error && it != end; it.increment(error))
 		{
 			if (!IsCacheFilename(it->path().filename().native()))
 			{
@@ -523,6 +527,41 @@ namespace ModelLoaderInternal
 			}
 		}
 		return error ? std::nullopt : std::optional{ total };
+	}
+
+	bool ClearGeometryCache()
+	{
+		std::filesystem::path directory;
+		if (!ApplicationPaths::GetSettingsDirectory(directory))
+		{
+			return false;
+		}
+
+		const CacheLock lock(directory);
+		if (!lock.IsAcquired())
+		{
+			return false;
+		}
+
+		bool cleared = true;
+		std::error_code iterationError;
+		for (std::filesystem::directory_iterator it(directory, iterationError), end;
+			!iterationError && it != end; it.increment(iterationError))
+		{
+			const auto& path = it->path();
+			if (!IsCacheFilename(path.filename().native()))
+			{
+				continue;
+			}
+
+			std::error_code error;
+			if (std::filesystem::is_regular_file(it->symlink_status(error)))
+			{
+				std::filesystem::remove(path, error);
+			}
+			cleared = cleared && !error;
+		}
+		return cleared && !iterationError;
 	}
 
 	Mesh LoadCachedMesh(const std::filesystem::path& path, float& modelHeight,

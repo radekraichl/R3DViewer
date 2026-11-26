@@ -2,7 +2,6 @@
 
 #include <memory>
 #include <optional>
-#include <string>
 
 struct WindowResizeHook;
 
@@ -19,7 +18,6 @@ public:
 
 	bool Initialize(int width, int height, std::optional<int> x, std::optional<int> y);
 	bool ShouldClose() const;
-	void ShowErrorMessage(const std::wstring& message);
 	void* GetNativeHandle() const;
 	void SetResizeRenderCallback(ResizeRenderCallback callback, void* context);
 

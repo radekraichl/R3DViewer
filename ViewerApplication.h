@@ -30,6 +30,7 @@ public:
 private:
 	void RememberWindowGeometry();
 	enum class LoadSource { Open, StartupArgument, LastModel, DefaultModel };
+	enum class OpenError { None, Model, FileNotFound, FileDialog };
 	void StartInitialModelLoad();
 	void StartDefaultModelLoad();
 	void StartModelLoad(const std::filesystem::path& path, LoadSource source);
@@ -65,4 +66,5 @@ private:
 	std::filesystem::path pendingPath_;
 	std::chrono::steady_clock::time_point loadStarted_;
 	LoadSource loadSource_ = LoadSource::Open;
+	OpenError openError_ = OpenError::None;
 };

@@ -1,5 +1,5 @@
 #include "CameraController.h"
-#include "config.h"
+#include "Config.h"
 
 #include "raymath.h"
 
@@ -15,7 +15,7 @@ namespace
 	constexpr float DefaultPanOffsetMultiplier = 0.025f;
 	constexpr float MinDefaultCameraDistance = 1.5f;
 	constexpr float MaxCameraDistance = 10.0f;
-	constexpr float SlowZoomMultiplier = 0.25f;
+	constexpr float SlowCameraMultiplier = 1.0f / 3.0f;
 	constexpr float RotationSpeedPerPixel = TwoPi;
 	constexpr float KeyboardPanSpeed = 0.75f;
 	constexpr Vector3 WorldUp = { 0.0f, 1.0f, 0.0f };
@@ -123,6 +123,8 @@ void CameraController::ResetView()
 void CameraController::Update(bool pointerOverToolbar)
 {
 	const float mouseWheelMove = GetMouseWheelMove();
+	const float speedMultiplier = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT)
+		? SlowCameraMultiplier : 1.0f;
 	const bool cameraInputStarted = !pointerOverToolbar &&
 		(IsMouseButtonPressed(MOUSE_BUTTON_LEFT) ||
 			IsMouseButtonPressed(MOUSE_BUTTON_MIDDLE) ||
@@ -186,7 +188,7 @@ void CameraController::Update(bool pointerOverToolbar)
 	{
 		const Vector2 mouseDelta = GetMouseDelta();
 		const float canvasHeight = static_cast<float>(std::max(GetScreenHeight(), 1));
-		const float rotationSpeed = RotationSpeedPerPixel / canvasHeight;
+		const float rotationSpeed = RotationSpeedPerPixel * speedMultiplier / canvasHeight;
 		cameraYaw_ = std::remainder(
 			cameraYaw_ - mouseDelta.x * rotationSpeed, TwoPi);
 		cameraPitch_ = std::remainder(
@@ -198,7 +200,7 @@ void CameraController::Update(bool pointerOverToolbar)
 		const Vector2 mouseDelta = GetMouseDelta();
 		const float screenHeight = static_cast<float>(std::max(GetScreenHeight(), 1));
 		const float panScale = 2.0f * cameraDistance_ *
-			std::tan(camera_.fovy * DEG2RAD * 0.5f) / screenHeight;
+			std::tan(camera_.fovy * DEG2RAD * 0.5f) * speedMultiplier / screenHeight;
 		panOffset_.x -= mouseDelta.x * panScale;
 		panOffset_.y += mouseDelta.y * panScale;
 	}
@@ -208,15 +210,13 @@ void CameraController::Update(bool pointerOverToolbar)
 		static_cast<float>(IsKeyDown(KEY_W) - IsKeyDown(KEY_S)) };
 	if (keyboardPan.x != 0.0f || keyboardPan.y != 0.0f)
 	{
-		const float panStep = KeyboardPanSpeed * cameraDistance_ * GetFrameTime();
+		const float panStep = KeyboardPanSpeed * speedMultiplier * cameraDistance_ * GetFrameTime();
 		panOffset_ = Vector2Add(panOffset_, Vector2Scale(Vector2Normalize(keyboardPan), panStep));
 	}
 
 	if (!pointerOverToolbar)
 	{
-		const float zoomStep = IsMouseButtonDown(MOUSE_BUTTON_RIGHT)
-			? mouseWheelMove * SlowZoomMultiplier
-			: mouseWheelMove;
+		const float zoomStep = mouseWheelMove * speedMultiplier;
 		cameraDistance_ = std::clamp(
 			cameraDistance_ * std::pow(0.9f, zoomStep),
 			MIN_CAMERA_ZOOM_DISTANCE,

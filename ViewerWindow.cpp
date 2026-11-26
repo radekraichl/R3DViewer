@@ -105,16 +105,6 @@ bool ViewerWindow::ShouldClose() const
 	return !initialized_ || WindowShouldClose();
 }
 
-void ViewerWindow::ShowErrorMessage(const std::wstring& message)
-{
-	if (!initialized_)
-	{
-		return;
-	}
-	MessageBoxW(static_cast<HWND>(GetNativeHandle()),
-		message.c_str(), L"R3DViewer", MB_OK | MB_ICONERROR);
-}
-
 void* ViewerWindow::GetNativeHandle() const
 {
 	return initialized_ ? GetWindowHandle() : nullptr;

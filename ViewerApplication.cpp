@@ -1,6 +1,6 @@
 #include "ViewerApplication.h"
 #include "ModelLoaderInternal.h"
-#include "config.h"
+#include "Config.h"
 
 #include "raylib.h"
 #include "raygui.h"
@@ -207,7 +207,9 @@ void ViewerApplication::StartDefaultModelLoad()
 
 bool ViewerApplication::ShouldClose() const
 {
-	return window_.ShouldClose() || (!pendingModel_.valid() && IsKeyPressed(KEY_ESCAPE));
+	return window_.ShouldClose() ||
+		(openError_ == OpenError::None && !toolbar_.IsAboutOpen() &&
+			!pendingModel_.valid() && IsKeyPressed(KEY_ESCAPE));
 }
 
 void ViewerApplication::OpenModel(const std::filesystem::path& path)
@@ -259,6 +261,7 @@ void ViewerApplication::ClearModel()
 	hasNextModel_ = false;
 	toolbar_.SetFloorControlEnabled(false);
 	toolbar_.SetModelNavigationState(false, false);
+	toolbar_.SetModelMeshCounts(0, 0);
 	toolbar_.CloseRecentMenu();
 	camera_.Initialize({ 0.0f, 0.0f, 0.0f }, 1.0f);
 }
@@ -269,7 +272,16 @@ void ViewerApplication::FinishModelLoad(bool loaded)
 	{
 		modelPath_ = pendingPath_;
 		modelLoaded_ = true;
-		lighting_.ApplyTo(model_.GetModel());
+		Model& model = model_.GetModel();
+		std::size_t triangleCount = 0;
+		std::size_t vertexCount = 0;
+		for (int index = 0; index < model.meshCount; ++index)
+		{
+			triangleCount += model.meshes[index].triangleCount;
+			vertexCount += model.meshes[index].vertexCount;
+		}
+		toolbar_.SetModelMeshCounts(triangleCount, vertexCount);
+		lighting_.ApplyTo(model);
 		camera_.SetTarget(model_.GetCenter(), model_.GetSize());
 		toolbar_.SetFloorControlEnabled(true);
 		toolbar_.SetShowFloor(settings_.showFloor);
@@ -289,13 +301,13 @@ void ViewerApplication::FinishModelLoad(bool loaded)
 	}
 	else
 	{
-		window_.ShowErrorMessage(
-			L"Unable to load this file as a valid STL, 3MF, STEP or OBJ model.");
+		std::error_code error;
+		const bool exists = std::filesystem::exists(pendingPath_, error);
 		RemoveRecentModel(pendingPath_);
-		if (loadSource_ == LoadSource::StartupArgument)
-		{
-			StartInitialModelLoad();
-		}
+		toolbar_.CloseRecentMenu();
+		openError_ = !exists && (!error || error == std::errc::no_such_file_or_directory ||
+			error == std::errc::not_a_directory)
+			? OpenError::FileNotFound : OpenError::Model;
 	}
 }
 
@@ -318,18 +330,21 @@ void ViewerApplication::RememberCurrentModel()
 		changed = true;
 	}
 
-	auto& recentPaths = settings_.recentModelPaths;
-	const std::vector<std::string> previousRecentPaths = recentPaths;
-	recentPaths.erase(
-		std::remove(recentPaths.begin(), recentPaths.end(), lastModelPath),
-		recentPaths.end());
-	recentPaths.insert(recentPaths.begin(), lastModelPath);
-	if (recentPaths.size() > settings_.recentFilesCount)
+	if (loadSource_ != LoadSource::LastModel && loadSource_ != LoadSource::DefaultModel)
 	{
-		recentPaths.resize(settings_.recentFilesCount);
+		auto& recentPaths = settings_.recentModelPaths;
+		const std::vector<std::string> previousRecentPaths = recentPaths;
+		recentPaths.erase(
+			std::remove(recentPaths.begin(), recentPaths.end(), lastModelPath),
+			recentPaths.end());
+		recentPaths.insert(recentPaths.begin(), lastModelPath);
+		if (recentPaths.size() > settings_.recentFilesCount)
+		{
+			recentPaths.resize(settings_.recentFilesCount);
+		}
+		changed = changed || recentPaths != previousRecentPaths;
+		RefreshRecentFiles();
 	}
-	changed = changed || recentPaths != previousRecentPaths;
-	RefreshRecentFiles();
 
 	settingsDirty_ = settingsDirty_ || changed;
 	if (settingsDirty_ && settingsStore_.Save(settings_))
@@ -341,43 +356,16 @@ void ViewerApplication::RememberCurrentModel()
 void ViewerApplication::RefreshRecentFiles()
 {
 	std::vector<std::filesystem::path> paths;
-	std::vector<std::string> validPaths;
-	paths.reserve(settings_.recentModelPaths.size());
-	validPaths.reserve(settings_.recentModelPaths.size());
-	bool changed = false;
-
-	for (const std::string& recentPath : settings_.recentModelPaths)
+	auto& recentPaths = settings_.recentModelPaths;
+	if (recentPaths.size() > settings_.recentFilesCount)
 	{
-		if (validPaths.size() >= settings_.recentFilesCount)
-		{
-			changed = true;
-			break;
-		}
-
-		const std::filesystem::path path = PathFromUtf8(recentPath);
-		std::error_code error;
-		if (!std::filesystem::is_regular_file(path, error))
-		{
-			if (error)
-			{
-				TraceLog(LOG_WARNING, "Unable to check a recent model path");
-			}
-			changed = true;
-			continue;
-		}
-
-		paths.push_back(path);
-		validPaths.push_back(recentPath);
-	}
-
-	if (validPaths.size() != settings_.recentModelPaths.size())
-	{
-		changed = true;
-	}
-	if (changed)
-	{
-		settings_.recentModelPaths = std::move(validPaths);
+		recentPaths.resize(settings_.recentFilesCount);
 		settingsDirty_ = true;
+	}
+	paths.reserve(recentPaths.size());
+	for (const std::string& recentPath : recentPaths)
+	{
+		paths.push_back(PathFromUtf8(recentPath));
 	}
 	toolbar_.SetRecentFiles(paths);
 }
@@ -510,6 +498,23 @@ void ViewerApplication::Update()
 	{
 		return load.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
 	});
+	if (openError_ != OpenError::None)
+	{
+		if (ViewerToolbar::IsErrorDialogDismissed())
+		{
+			const OpenError dismissedError = std::exchange(openError_, OpenError::None);
+			if (dismissedError != OpenError::FileDialog && loadSource_ == LoadSource::StartupArgument)
+			{
+				StartInitialModelLoad();
+			}
+		}
+		return;
+	}
+	if (toolbar_.IsAboutOpen())
+	{
+		toolbar_.UpdateAboutDialog();
+		return;
+	}
 	if (pendingModel_.valid())
 	{
 		if (IsKeyPressed(KEY_ESCAPE))
@@ -549,7 +554,21 @@ void ViewerApplication::Update()
 	const ToolbarUpdate toolbarUpdate =
 		toolbar_.Update(settings_.modelColor, settings_.floorColor, settings_.floorOpacity,
 			settings_.lightingBrightness, settings_.lightingAmbient, settings_.lightingAngleOffset, settings_.lightingElevationOffset);
-	if (toolbarUpdate.recentFileIndex >= 0 &&
+	if (toolbarUpdate.cacheMenuOpened || toolbarUpdate.clearCacheRequested)
+	{
+		const bool clearFailed = toolbarUpdate.clearCacheRequested &&
+			!ModelLoaderInternal::ClearGeometryCache();
+		toolbar_.SetCacheInfo(ModelLoaderInternal::GetGeometryCacheSize(), clearFailed);
+	}
+
+	if (toolbarUpdate.removeRecentFileIndex >= 0 &&
+		static_cast<std::size_t>(toolbarUpdate.removeRecentFileIndex) <
+		settings_.recentModelPaths.size())
+	{
+		RemoveRecentModel(PathFromUtf8(
+			settings_.recentModelPaths[toolbarUpdate.removeRecentFileIndex]));
+	}
+	else if (toolbarUpdate.recentFileIndex >= 0 &&
 		static_cast<std::size_t>(toolbarUpdate.recentFileIndex) <
 		settings_.recentModelPaths.size())
 	{
@@ -571,7 +590,7 @@ void ViewerApplication::Update()
 			window_.GetNativeHandle(), modelPath_.parent_path(), selectedPath);
 		if (dialogResult == ModelFileDialogResult::Failed)
 		{
-			window_.ShowErrorMessage(L"Unable to open the model file dialog.");
+			openError_ = OpenError::FileDialog;
 		}
 		else if (dialogResult == ModelFileDialogResult::Selected)
 		{
@@ -663,5 +682,22 @@ void ViewerApplication::Draw() const
 	toolbar_.DrawFilenameBar(filename.c_str());
 	toolbar_.Draw(settings_.modelColor, settings_.floorColor, settings_.floorOpacity,
 		settings_.lightingBrightness, settings_.lightingAmbient, settings_.lightingAngleOffset, settings_.lightingElevationOffset);
+	if (openError_ != OpenError::None)
+	{
+		const char* message = "Expected a valid STL, 3MF, STEP or OBJ model.";
+		if (openError_ == OpenError::FileNotFound)
+		{
+			message = "The file was not found.";
+		}
+		else if (openError_ == OpenError::FileDialog)
+		{
+			message = "The file picker could not be opened.";
+		}
+		ViewerToolbar::DrawErrorDialog(message);
+	}
+	else if (toolbar_.IsAboutOpen())
+	{
+		toolbar_.DrawAboutDialog();
+	}
 	EndDrawing();
 }

@@ -1054,7 +1054,8 @@ Rectangle ViewerToolbar::GetPaletteBounds(
 {
 	const float modelPaletteHeight = PaletteHeight +
 		(modelTriangleValue_.empty() ? 0.0f : 2.0f * ModelInfoLineHeight);
-	return { buttonBounds.x, ToolbarHeight + 8.0f, PaletteWidth,
+	const float right = GetScreenWidth() - SideMargin;
+	return { std::min(buttonBounds.x, right - PaletteWidth), ToolbarHeight + 8.0f, PaletteWidth,
 			includeFloorControl ? FloorPaletteHeight : modelPaletteHeight };
 }
 

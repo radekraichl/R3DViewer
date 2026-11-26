@@ -142,37 +142,37 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="ApplicationPaths.cpp" />
-    <ClCompile Include="main.cpp" />
-    <ClCompile Include="CameraController.cpp" />
-    <ClCompile Include="ModelFileDialog.cpp" />
-    <ClCompile Include="StlModelLoader.cpp" />
-    <ClCompile Include="ObjModelLoader.cpp" />
-    <ClCompile Include="ThreeMfModelLoader.cpp" />
-    <ClCompile Include="MeshCache.cpp" />
-    <ClCompile Include="StepModelLoader.cpp" />
-    <ClCompile Include="Lighting.cpp" />
-    <ClCompile Include="SettingsStore.cpp" />
-    <ClCompile Include="ModelLoader.cpp" />
-    <ClCompile Include="ViewerApplication.cpp" />
-    <ClCompile Include="ViewerToolbar.cpp" />
-    <ClCompile Include="ViewerWindow.cpp" />
-    <ClCompile Include="WindowsTitleBarTheme.cpp" />
+    <ClCompile Include="src\ApplicationPaths.cpp" />
+    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\CameraController.cpp" />
+    <ClCompile Include="src\ModelFileDialog.cpp" />
+    <ClCompile Include="src\StlModelLoader.cpp" />
+    <ClCompile Include="src\ObjModelLoader.cpp" />
+    <ClCompile Include="src\ThreeMfModelLoader.cpp" />
+    <ClCompile Include="src\MeshCache.cpp" />
+    <ClCompile Include="src\StepModelLoader.cpp" />
+    <ClCompile Include="src\Lighting.cpp" />
+    <ClCompile Include="src\SettingsStore.cpp" />
+    <ClCompile Include="src\ModelLoader.cpp" />
+    <ClCompile Include="src\ViewerApplication.cpp" />
+    <ClCompile Include="src\ViewerToolbar.cpp" />
+    <ClCompile Include="src\ViewerWindow.cpp" />
+    <ClCompile Include="src\WindowsTitleBarTheme.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ApplicationPaths.h" />
-    <ClInclude Include="CameraController.h" />
-    <ClInclude Include="ModelLoaderInternal.h" />
-    <ClInclude Include="Lighting.h" />
-    <ClInclude Include="SettingsStore.h" />
-    <ClInclude Include="ModelLoader.h" />
-    <ClInclude Include="ModelFileDialog.h" />
-    <ClInclude Include="ViewerSettings.h" />
-    <ClInclude Include="Config.h" />
-    <ClInclude Include="ViewerApplication.h" />
-    <ClInclude Include="ViewerToolbar.h" />
-    <ClInclude Include="ViewerWindow.h" />
-    <ClInclude Include="WindowsTitleBarTheme.h" />
+    <ClInclude Include="src\ApplicationPaths.h" />
+    <ClInclude Include="src\CameraController.h" />
+    <ClInclude Include="src\ModelLoaderInternal.h" />
+    <ClInclude Include="src\Lighting.h" />
+    <ClInclude Include="src\SettingsStore.h" />
+    <ClInclude Include="src\ModelLoader.h" />
+    <ClInclude Include="src\ModelFileDialog.h" />
+    <ClInclude Include="src\ViewerSettings.h" />
+    <ClInclude Include="src\Config.h" />
+    <ClInclude Include="src\ViewerApplication.h" />
+    <ClInclude Include="src\ViewerToolbar.h" />
+    <ClInclude Include="src\ViewerWindow.h" />
+    <ClInclude Include="src\WindowsTitleBarTheme.h" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="3d_benchy.stl">

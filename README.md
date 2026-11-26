@@ -46,7 +46,7 @@ To open a model at startup, pass its path as the first argument.
 
 ## Settings and cache
 
-R3DViewer stores its settings in `%APPDATA%\R3DViewer\settings.ini` and the STEP and 3MF geometry cache in the same directory. Build-time defaults are defined in [Config.h](Config.h).
+R3DViewer stores its settings in `%APPDATA%\R3DViewer\settings.ini` and the STEP and 3MF geometry cache in the same directory. Build-time defaults are defined in [Config.h](src/Config.h).
 
 ## Author and support
 

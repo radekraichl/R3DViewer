@@ -15,36 +15,36 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="ApplicationPaths.cpp">
+    <ClCompile Include="src\ApplicationPaths.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="main.cpp">
+    <ClCompile Include="src\main.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="StlModelLoader.cpp">
+    <ClCompile Include="src\StlModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="ObjModelLoader.cpp">
+    <ClCompile Include="src\ObjModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="ThreeMfModelLoader.cpp">
+    <ClCompile Include="src\ThreeMfModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="MeshCache.cpp">
+    <ClCompile Include="src\MeshCache.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="StepModelLoader.cpp">
+    <ClCompile Include="src\StepModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="ApplicationPaths.h">
+    <ClInclude Include="src\ApplicationPaths.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="ModelLoaderInternal.h">
+    <ClInclude Include="src\ModelLoaderInternal.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="Config.h">
+    <ClInclude Include="src\Config.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
   </ItemGroup>

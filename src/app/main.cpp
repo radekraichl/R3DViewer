@@ -1,9 +1,9 @@
 #include "Application.h"
 
-int main(int argc, char** argv)
+int wmain(int argc, wchar_t** argv)
 {
 	Application application;
-	const std::filesystem::path startupPath = argc > 1 ? argv[1] : "";
+	const std::filesystem::path startupPath = argc > 1 ? argv[1] : L"";
 	if (!application.Initialize(startupPath))
 	{
 		return 1;

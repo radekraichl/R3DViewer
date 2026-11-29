@@ -155,7 +155,8 @@ namespace ModelLoaderInternal
 				Lib3MF::CWrapper::loadLibrary();
 			const Lib3MF::PModel model = wrapper->CreateModel();
 			const Lib3MF::PReader reader = model->QueryReader("3mf");
-			reader->ReadFromFile(path.string());
+			const auto utf8Path = path.u8string();
+			reader->ReadFromFile(std::string(utf8Path.begin(), utf8Path.end()));
 
 			std::vector<ThreeMfMeshInstance> meshes;
 			const Lib3MF::PBuildItemIterator buildItems = model->GetBuildItems();

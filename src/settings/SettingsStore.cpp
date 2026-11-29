@@ -284,6 +284,10 @@ Settings SettingsStore::Load() const
 		settings.recentModelPaths.resize(settings.recentFilesCount);
 	}
 
+	// Preserve the effective opacity of settings that store alpha in the floor color.
+	settings.floorOpacity *= settings.floorColor.a / 255.0f;
+	settings.floorColor.a = 255;
+
 	return settings;
 }
 

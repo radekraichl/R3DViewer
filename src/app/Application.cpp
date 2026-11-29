@@ -671,7 +671,7 @@ void Application::Draw() const
 	if (settings_.floorOpacity > 0.0f && (!modelLoaded_ || toolbar_.ShouldDrawFloor()))
 	{
 		Color floorColor = settings_.floorColor;
-		floorColor.a = static_cast<unsigned char>(std::lround(floorColor.a * settings_.floorOpacity));
+		floorColor.a = static_cast<unsigned char>(std::lround(255.0f * settings_.floorOpacity));
 		DrawFloorGrid(floorColor);
 	}
 	if (modelLoaded_)

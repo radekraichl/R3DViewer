@@ -156,6 +156,16 @@
     <ClCompile Include="src\ModelLoader.cpp" />
     <ClCompile Include="src\ViewerApplication.cpp" />
     <ClCompile Include="src\ViewerToolbar.cpp" />
+    <ClCompile Include="src\ToolbarDrawing.cpp" />
+    <ClCompile Include="src\ToolbarLayout.cpp" />
+    <ClCompile Include="src\ToolbarDialogs.cpp" />
+    <ClCompile Include="src\CachePopup.cpp" />
+    <ClCompile Include="src\LightingPopup.cpp" />
+    <ClCompile Include="src\RecentFilesPopup.cpp" />
+    <ClCompile Include="src\ToolbarPalette.cpp" />
+    <ClCompile Include="src\ModelColorPopup.cpp" />
+    <ClCompile Include="src\FloorPopup.cpp" />
+    <ClCompile Include="src\ToolbarStateMachine.cpp" />
     <ClCompile Include="src\ViewerWindow.cpp" />
     <ClCompile Include="src\WindowsTitleBarTheme.cpp" />
   </ItemGroup>
@@ -172,6 +182,18 @@
     <ClInclude Include="src\ViewerApplication.h" />
     <ClInclude Include="src\ViewerToolbar.h" />
     <ClInclude Include="src\ViewerWindow.h" />
+    <ClInclude Include="src\ToolbarUpdate.h" />
+    <ClInclude Include="src\ToolbarPopup.h" />
+    <ClInclude Include="src\ToolbarDrawing.h" />
+    <ClInclude Include="src\ToolbarLayout.h" />
+    <ClInclude Include="src\ToolbarDialogs.h" />
+    <ClInclude Include="src\CachePopup.h" />
+    <ClInclude Include="src\LightingPopup.h" />
+    <ClInclude Include="src\RecentFilesPopup.h" />
+    <ClInclude Include="src\ToolbarPalette.h" />
+    <ClInclude Include="src\ModelColorPopup.h" />
+    <ClInclude Include="src\FloorPopup.h" />
+    <ClInclude Include="src\ToolbarStateMachine.h" />
     <ClInclude Include="src\WindowsTitleBarTheme.h" />
   </ItemGroup>
   <ItemGroup>

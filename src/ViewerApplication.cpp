@@ -585,6 +585,8 @@ void ViewerApplication::Update()
 	}
 	else if (toolbarUpdate.openModelRequested)
 	{
+		// Present the closed toolbar before the native dialog blocks the frame loop.
+		Draw();
 		std::filesystem::path selectedPath;
 		const ModelFileDialogResult dialogResult = modelFileDialog_.Open(
 			window_.GetNativeHandle(), modelPath_.parent_path(), selectedPath);

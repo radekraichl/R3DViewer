@@ -13,7 +13,7 @@
 #endif
 #pragma pop_macro("_CRT_SECURE_NO_WARNINGS")
 
-#include "Config.h"
+#include "../app/Config.h"
 
 #include <algorithm>
 #include <cmath>

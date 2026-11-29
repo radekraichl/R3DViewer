@@ -15,104 +15,171 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\ApplicationPaths.cpp">
+    <ClCompile Include="src\app\ApplicationPaths.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\main.cpp">
+    <ClCompile Include="src\app\main.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\StlModelLoader.cpp">
+    <ClCompile Include="src\model\ModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\ObjModelLoader.cpp">
+    <ClCompile Include="src\model\StlModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\ThreeMfModelLoader.cpp">
+    <ClCompile Include="src\model\ObjModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\MeshCache.cpp">
+    <ClCompile Include="src\model\ThreeMfModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\StepModelLoader.cpp">
+    <ClCompile Include="src\model\MeshCache.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
+    <ClCompile Include="src\model\StepModelLoader.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\ApplicationPaths.h">
+    <ClInclude Include="src\app\ApplicationPaths.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\ModelLoaderInternal.h">
+    <ClInclude Include="src\model\ModelLoader.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\Config.h">
+    <ClInclude Include="src\model\ModelLoaderInternal.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+    <ClInclude Include="src\app\Config.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+    <ClInclude Include="src\window\Resource.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\ToolbarDrawing.cpp">
+    <ResourceCompile Include="R3DViewer.rc">
+      <Filter>Soubory zdrojů</Filter>
+    </ResourceCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\toolbar\Toolbar.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\ToolbarLayout.cpp">
+    <ClCompile Include="src\toolbar\ToolbarDrawing.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\ToolbarDialogs.cpp">
+    <ClCompile Include="src\toolbar\ToolbarLayout.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\CachePopup.cpp">
+    <ClCompile Include="src\toolbar\ToolbarDialogs.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\LightingPopup.cpp">
+    <ClCompile Include="src\toolbar\CachePopup.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\RecentFilesPopup.cpp">
+    <ClCompile Include="src\toolbar\LightingPopup.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\ToolbarPalette.cpp">
+    <ClCompile Include="src\toolbar\RecentFilesPopup.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\ModelColorPopup.cpp">
+    <ClCompile Include="src\toolbar\ToolbarPalette.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\FloorPopup.cpp">
+    <ClCompile Include="src\toolbar\ModelColorPopup.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClCompile Include="src\ToolbarStateMachine.cpp">
+    <ClCompile Include="src\toolbar\FloorPopup.cpp">
       <Filter>Zdrojové soubory</Filter>
     </ClCompile>
-    <ClInclude Include="src\ToolbarUpdate.h">
+    <ClCompile Include="src\toolbar\ToolbarStateMachine.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
+    <ClInclude Include="src\toolbar\Toolbar.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\ToolbarPopup.h">
+    <ClInclude Include="src\toolbar\ToolbarUpdate.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\ToolbarDrawing.h">
+    <ClInclude Include="src\toolbar\ToolbarPopup.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\ToolbarLayout.h">
+    <ClInclude Include="src\toolbar\ToolbarDrawing.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\ToolbarDialogs.h">
+    <ClInclude Include="src\toolbar\ToolbarLayout.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\CachePopup.h">
+    <ClInclude Include="src\toolbar\ToolbarDialogs.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\LightingPopup.h">
+    <ClInclude Include="src\toolbar\CachePopup.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\RecentFilesPopup.h">
+    <ClInclude Include="src\toolbar\LightingPopup.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\ToolbarPalette.h">
+    <ClInclude Include="src\toolbar\RecentFilesPopup.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\ModelColorPopup.h">
+    <ClInclude Include="src\toolbar\ToolbarPalette.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\FloorPopup.h">
+    <ClInclude Include="src\toolbar\ModelColorPopup.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
-    <ClInclude Include="src\ToolbarStateMachine.h">
+    <ClInclude Include="src\toolbar\FloorPopup.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+    <ClInclude Include="src\toolbar\ToolbarStateMachine.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\app\Application.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
+    <ClInclude Include="src\app\Application.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+    <ClCompile Include="src\scene\CameraController.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
+    <ClInclude Include="src\scene\CameraController.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+    <ClCompile Include="src\scene\Lighting.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
+    <ClInclude Include="src\scene\Lighting.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+    <ClCompile Include="src\window\ModelFileDialog.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
+    <ClInclude Include="src\window\ModelFileDialog.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+    <ClInclude Include="src\settings\Settings.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+    <ClCompile Include="src\settings\SettingsStore.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
+    <ClInclude Include="src\settings\SettingsStore.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+    <ClCompile Include="src\window\Window.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
+    <ClInclude Include="src\window\Window.h">
+      <Filter>Hlavičkové soubory</Filter>
+    </ClInclude>
+    <ClCompile Include="src\window\WindowsTitleBarTheme.cpp">
+      <Filter>Zdrojové soubory</Filter>
+    </ClCompile>
+    <ClInclude Include="src\window\WindowsTitleBarTheme.h">
       <Filter>Hlavičkové soubory</Filter>
     </ClInclude>
   </ItemGroup>

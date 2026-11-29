@@ -75,18 +75,18 @@ void LightingPopup::UpdateActive(Vector2 mousePosition, ToolbarSettings settings
 		const float amount = std::clamp((mousePosition.x - slider.x) / slider.width, 0.0f, 1.0f);
 		switch (draggedLightingSlider_)
 		{
-		case 0:
-			settings.lightingBrightness = std::lerp(MIN_LIGHTING_BRIGHTNESS, MAX_LIGHTING_BRIGHTNESS, amount);
-			break;
-		case 1:
-			settings.lightingAmbient = std::lerp(MIN_LIGHTING_AMBIENT, MAX_LIGHTING_AMBIENT, amount);
-			break;
-		case 2:
-			settings.lightingAngleOffset = std::lerp(MIN_LIGHTING_ANGLE_OFFSET, MAX_LIGHTING_ANGLE_OFFSET, amount);
-			break;
-		default:
-			settings.lightingElevationOffset = std::lerp(MIN_LIGHTING_ELEVATION_OFFSET, MAX_LIGHTING_ELEVATION_OFFSET, amount);
-			break;
+			case 0:
+				settings.lightingBrightness = std::lerp(MIN_LIGHTING_BRIGHTNESS, MAX_LIGHTING_BRIGHTNESS, amount);
+				break;
+			case 1:
+				settings.lightingAmbient = std::lerp(MIN_LIGHTING_AMBIENT, MAX_LIGHTING_AMBIENT, amount);
+				break;
+			case 2:
+				settings.lightingAngleOffset = std::lerp(MIN_LIGHTING_ANGLE_OFFSET, MAX_LIGHTING_ANGLE_OFFSET, amount);
+				break;
+			default:
+				settings.lightingElevationOffset = std::lerp(MIN_LIGHTING_ELEVATION_OFFSET, MAX_LIGHTING_ELEVATION_OFFSET, amount);
+				break;
 		}
 		update.pointerOverToolbar = true;
 		if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT))

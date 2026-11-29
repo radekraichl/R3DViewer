@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Config.h"
+#include "../app/Config.h"
 #include "raylib.h"
 
 namespace ToolbarLayout

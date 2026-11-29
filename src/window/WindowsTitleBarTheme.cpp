@@ -51,6 +51,10 @@ namespace
 				window, LegacyDarkTitleBarAttribute, &useDarkMode, sizeof(useDarkMode));
 		}
 
+		// Windows 11 supports a custom caption text color.
+		const COLORREF textColor = darkTheme ? RGB(176, 176, 176) : DWMWA_COLOR_DEFAULT;
+		DwmSetWindowAttribute(window, DWMWA_TEXT_COLOR, &textColor, sizeof(textColor));
+
 		return SUCCEEDED(result);
 	}
 }

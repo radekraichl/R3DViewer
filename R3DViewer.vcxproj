@@ -142,59 +142,60 @@
     </Manifest>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="src\ApplicationPaths.cpp" />
-    <ClCompile Include="src\main.cpp" />
-    <ClCompile Include="src\CameraController.cpp" />
-    <ClCompile Include="src\ModelFileDialog.cpp" />
-    <ClCompile Include="src\StlModelLoader.cpp" />
-    <ClCompile Include="src\ObjModelLoader.cpp" />
-    <ClCompile Include="src\ThreeMfModelLoader.cpp" />
-    <ClCompile Include="src\MeshCache.cpp" />
-    <ClCompile Include="src\StepModelLoader.cpp" />
-    <ClCompile Include="src\Lighting.cpp" />
-    <ClCompile Include="src\SettingsStore.cpp" />
-    <ClCompile Include="src\ModelLoader.cpp" />
-    <ClCompile Include="src\ViewerApplication.cpp" />
-    <ClCompile Include="src\ViewerToolbar.cpp" />
-    <ClCompile Include="src\ToolbarDrawing.cpp" />
-    <ClCompile Include="src\ToolbarLayout.cpp" />
-    <ClCompile Include="src\ToolbarDialogs.cpp" />
-    <ClCompile Include="src\CachePopup.cpp" />
-    <ClCompile Include="src\LightingPopup.cpp" />
-    <ClCompile Include="src\RecentFilesPopup.cpp" />
-    <ClCompile Include="src\ToolbarPalette.cpp" />
-    <ClCompile Include="src\ModelColorPopup.cpp" />
-    <ClCompile Include="src\FloorPopup.cpp" />
-    <ClCompile Include="src\ToolbarStateMachine.cpp" />
-    <ClCompile Include="src\ViewerWindow.cpp" />
-    <ClCompile Include="src\WindowsTitleBarTheme.cpp" />
+    <ClCompile Include="src\app\ApplicationPaths.cpp" />
+    <ClCompile Include="src\app\main.cpp" />
+    <ClCompile Include="src\scene\CameraController.cpp" />
+    <ClCompile Include="src\window\ModelFileDialog.cpp" />
+    <ClCompile Include="src\model\StlModelLoader.cpp" />
+    <ClCompile Include="src\model\ObjModelLoader.cpp" />
+    <ClCompile Include="src\model\ThreeMfModelLoader.cpp" />
+    <ClCompile Include="src\model\MeshCache.cpp" />
+    <ClCompile Include="src\model\StepModelLoader.cpp" />
+    <ClCompile Include="src\scene\Lighting.cpp" />
+    <ClCompile Include="src\settings\SettingsStore.cpp" />
+    <ClCompile Include="src\model\ModelLoader.cpp" />
+    <ClCompile Include="src\app\Application.cpp" />
+    <ClCompile Include="src\toolbar\Toolbar.cpp" />
+    <ClCompile Include="src\toolbar\ToolbarDrawing.cpp" />
+    <ClCompile Include="src\toolbar\ToolbarLayout.cpp" />
+    <ClCompile Include="src\toolbar\ToolbarDialogs.cpp" />
+    <ClCompile Include="src\toolbar\CachePopup.cpp" />
+    <ClCompile Include="src\toolbar\LightingPopup.cpp" />
+    <ClCompile Include="src\toolbar\RecentFilesPopup.cpp" />
+    <ClCompile Include="src\toolbar\ToolbarPalette.cpp" />
+    <ClCompile Include="src\toolbar\ModelColorPopup.cpp" />
+    <ClCompile Include="src\toolbar\FloorPopup.cpp" />
+    <ClCompile Include="src\toolbar\ToolbarStateMachine.cpp" />
+    <ClCompile Include="src\window\Window.cpp" />
+    <ClCompile Include="src\window\WindowsTitleBarTheme.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="src\ApplicationPaths.h" />
-    <ClInclude Include="src\CameraController.h" />
-    <ClInclude Include="src\ModelLoaderInternal.h" />
-    <ClInclude Include="src\Lighting.h" />
-    <ClInclude Include="src\SettingsStore.h" />
-    <ClInclude Include="src\ModelLoader.h" />
-    <ClInclude Include="src\ModelFileDialog.h" />
-    <ClInclude Include="src\ViewerSettings.h" />
-    <ClInclude Include="src\Config.h" />
-    <ClInclude Include="src\ViewerApplication.h" />
-    <ClInclude Include="src\ViewerToolbar.h" />
-    <ClInclude Include="src\ViewerWindow.h" />
-    <ClInclude Include="src\ToolbarUpdate.h" />
-    <ClInclude Include="src\ToolbarPopup.h" />
-    <ClInclude Include="src\ToolbarDrawing.h" />
-    <ClInclude Include="src\ToolbarLayout.h" />
-    <ClInclude Include="src\ToolbarDialogs.h" />
-    <ClInclude Include="src\CachePopup.h" />
-    <ClInclude Include="src\LightingPopup.h" />
-    <ClInclude Include="src\RecentFilesPopup.h" />
-    <ClInclude Include="src\ToolbarPalette.h" />
-    <ClInclude Include="src\ModelColorPopup.h" />
-    <ClInclude Include="src\FloorPopup.h" />
-    <ClInclude Include="src\ToolbarStateMachine.h" />
-    <ClInclude Include="src\WindowsTitleBarTheme.h" />
+    <ClInclude Include="src\app\ApplicationPaths.h" />
+    <ClInclude Include="src\scene\CameraController.h" />
+    <ClInclude Include="src\model\ModelLoaderInternal.h" />
+    <ClInclude Include="src\scene\Lighting.h" />
+    <ClInclude Include="src\settings\SettingsStore.h" />
+    <ClInclude Include="src\model\ModelLoader.h" />
+    <ClInclude Include="src\window\ModelFileDialog.h" />
+    <ClInclude Include="src\window\Resource.h" />
+    <ClInclude Include="src\settings\Settings.h" />
+    <ClInclude Include="src\app\Config.h" />
+    <ClInclude Include="src\app\Application.h" />
+    <ClInclude Include="src\toolbar\Toolbar.h" />
+    <ClInclude Include="src\toolbar\ToolbarUpdate.h" />
+    <ClInclude Include="src\toolbar\ToolbarPopup.h" />
+    <ClInclude Include="src\toolbar\ToolbarDrawing.h" />
+    <ClInclude Include="src\toolbar\ToolbarLayout.h" />
+    <ClInclude Include="src\toolbar\ToolbarDialogs.h" />
+    <ClInclude Include="src\toolbar\CachePopup.h" />
+    <ClInclude Include="src\toolbar\LightingPopup.h" />
+    <ClInclude Include="src\toolbar\RecentFilesPopup.h" />
+    <ClInclude Include="src\toolbar\ToolbarPalette.h" />
+    <ClInclude Include="src\toolbar\ModelColorPopup.h" />
+    <ClInclude Include="src\toolbar\FloorPopup.h" />
+    <ClInclude Include="src\toolbar\ToolbarStateMachine.h" />
+    <ClInclude Include="src\window\Window.h" />
+    <ClInclude Include="src\window\WindowsTitleBarTheme.h" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="3d_benchy.stl">
@@ -206,6 +207,9 @@
     <Content Include="font\OFL.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="R3DViewer.rc" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -32,18 +32,18 @@ const ToolbarPopup* ToolbarStateMachine::GetActivePopup() const
 {
 	switch (activePopup_)
 	{
-	case ActivePopup::Cache:
-		return &cache_;
-	case ActivePopup::Lighting:
-		return &lighting_;
-	case ActivePopup::Model:
-		return &model_;
-	case ActivePopup::Floor:
-		return &floor_;
-	case ActivePopup::Recent:
-		return &recent_;
-	case ActivePopup::None:
-		return nullptr;
+		case ActivePopup::Cache:
+			return &cache_;
+		case ActivePopup::Lighting:
+			return &lighting_;
+		case ActivePopup::Model:
+			return &model_;
+		case ActivePopup::Floor:
+			return &floor_;
+		case ActivePopup::Recent:
+			return &recent_;
+		case ActivePopup::None:
+			return nullptr;
 	}
 	return nullptr;
 }
@@ -146,14 +146,14 @@ ToolbarUpdate ToolbarStateMachine::Update(ToolbarSettings settings)
 			{
 				switch (popup->HandleClick(mousePosition, settings, update))
 				{
-				case PopupClick::KeepOpen:
-					break;
-				case PopupClick::OpenAbout:
-					aboutOpen_ = true;
-					[[fallthrough]];
-				case PopupClick::Close:
-					activePopup_ = ActivePopup::None;
-					break;
+					case PopupClick::KeepOpen:
+						break;
+					case PopupClick::OpenAbout:
+						aboutOpen_ = true;
+						[[fallthrough]];
+					case PopupClick::Close:
+						activePopup_ = ActivePopup::None;
+						break;
 				}
 			}
 		}

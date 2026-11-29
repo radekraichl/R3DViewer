@@ -1,6 +1,6 @@
 #include "ToolbarDialogs.h"
 #include "ToolbarDrawing.h"
-#include "Config.h"
+#include "../app/Config.h"
 
 #include <algorithm>
 #include <cmath>

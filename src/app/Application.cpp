@@ -1,5 +1,5 @@
-#include "ViewerApplication.h"
-#include "ModelLoaderInternal.h"
+#include "Application.h"
+#include "../model/ModelLoaderInternal.h"
 #include "Config.h"
 
 #include "raylib.h"
@@ -17,7 +17,7 @@ namespace
 {
 	void DrawDuringWindowResize(void* context)
 	{
-		static_cast<ViewerApplication*>(context)->Draw();
+		static_cast<Application*>(context)->Draw();
 	}
 
 	std::filesystem::path PathFromUtf8(std::string_view utf8Path)
@@ -94,7 +94,7 @@ namespace
 	}
 }
 
-ViewerApplication::~ViewerApplication()
+Application::~Application()
 {
 	pendingModelStop_.request_stop();
 	RememberWindowGeometry();
@@ -108,7 +108,7 @@ ViewerApplication::~ViewerApplication()
 	}
 }
 
-bool ViewerApplication::Initialize(const std::filesystem::path& startupPath)
+bool Application::Initialize(const std::filesystem::path& startupPath)
 {
 	settings_ = settingsStore_.Load();
 	if (!window_.Initialize(std::max(settings_.windowWidth, 1),
@@ -139,7 +139,7 @@ bool ViewerApplication::Initialize(const std::filesystem::path& startupPath)
 	GuiSetStyle(DEFAULT, TEXT_SIZE, GUI_FONT_SIZE);
 	GuiSetStyle(DEFAULT, TEXT_SPACING, 0);
 
-	const int minimumWidth = ViewerToolbar::GetMinimumWidth();
+	const int minimumWidth = Toolbar::GetMinimumWidth();
 	SetWindowMinSize(minimumWidth, MIN_WINDOW_HEIGHT);
 	if (GetScreenWidth() < minimumWidth)
 	{
@@ -167,7 +167,7 @@ bool ViewerApplication::Initialize(const std::filesystem::path& startupPath)
 	return true;
 }
 
-void ViewerApplication::StartInitialModelLoad()
+void Application::StartInitialModelLoad()
 {
 	if (!settings_.lastModelPath.empty())
 	{
@@ -191,7 +191,7 @@ void ViewerApplication::StartInitialModelLoad()
 	StartDefaultModelLoad();
 }
 
-void ViewerApplication::StartDefaultModelLoad()
+void Application::StartDefaultModelLoad()
 {
 	const auto path = PathFromUtf8(GetApplicationDirectory()) / "3d_benchy.stl";
 	std::error_code error;
@@ -205,19 +205,19 @@ void ViewerApplication::StartDefaultModelLoad()
 	}
 }
 
-bool ViewerApplication::ShouldClose() const
+bool Application::ShouldClose() const
 {
 	return window_.ShouldClose() ||
 		(openError_ == OpenError::None && !toolbar_.IsAboutOpen() &&
 			!pendingModel_.valid() && IsKeyPressed(KEY_ESCAPE));
 }
 
-void ViewerApplication::OpenModel(const std::filesystem::path& path)
+void Application::OpenModel(const std::filesystem::path& path)
 {
 	StartModelLoad(path, LoadSource::Open);
 }
 
-void ViewerApplication::StartModelLoad(const std::filesystem::path& path, LoadSource source)
+void Application::StartModelLoad(const std::filesystem::path& path, LoadSource source)
 {
 	if (pendingModel_.valid())
 	{
@@ -239,7 +239,7 @@ void ViewerApplication::StartModelLoad(const std::filesystem::path& path, LoadSo
 	}
 }
 
-void ViewerApplication::CancelModelLoad()
+void Application::CancelModelLoad()
 {
 	pendingModelStop_.request_stop();
 	canceledModels_.push_back(std::move(pendingModel_));
@@ -250,7 +250,7 @@ void ViewerApplication::CancelModelLoad()
 	}
 }
 
-void ViewerApplication::ClearModel()
+void Application::ClearModel()
 {
 	model_.Clear();
 	modelLoaded_ = false;
@@ -266,7 +266,7 @@ void ViewerApplication::ClearModel()
 	camera_.Initialize({ 0.0f, 0.0f, 0.0f }, 1.0f);
 }
 
-void ViewerApplication::FinishModelLoad(bool loaded)
+void Application::FinishModelLoad(bool loaded)
 {
 	if (loaded)
 	{
@@ -311,7 +311,7 @@ void ViewerApplication::FinishModelLoad(bool loaded)
 	}
 }
 
-void ViewerApplication::RememberCurrentModel()
+void Application::RememberCurrentModel()
 {
 	std::error_code error;
 	const std::filesystem::path absolutePath =
@@ -353,7 +353,7 @@ void ViewerApplication::RememberCurrentModel()
 	}
 }
 
-void ViewerApplication::RefreshRecentFiles()
+void Application::RefreshRecentFiles()
 {
 	std::vector<std::filesystem::path> paths;
 	auto& recentPaths = settings_.recentModelPaths;
@@ -370,7 +370,7 @@ void ViewerApplication::RefreshRecentFiles()
 	toolbar_.SetRecentFiles(paths);
 }
 
-void ViewerApplication::RemoveRecentModel(
+void Application::RemoveRecentModel(
 	const std::filesystem::path& path)
 {
 	const std::wstring failedPathKey = PathComparisonKey(path);
@@ -399,7 +399,7 @@ void ViewerApplication::RemoveRecentModel(
 	}
 }
 
-void ViewerApplication::RefreshModelFiles()
+void Application::RefreshModelFiles()
 {
 	modelFiles_.clear();
 	currentModelIndex_ = 0;
@@ -462,7 +462,7 @@ void ViewerApplication::RefreshModelFiles()
 	toolbar_.SetModelNavigationState(hasPreviousModel_, hasNextModel_);
 }
 
-void ViewerApplication::RememberWindowGeometry()
+void Application::RememberWindowGeometry()
 {
 	if (!IsWindowReady() || IsWindowMinimized() || IsWindowMaximized())
 	{
@@ -471,7 +471,7 @@ void ViewerApplication::RememberWindowGeometry()
 
 	const int width = GetScreenWidth();
 	const int height = GetScreenHeight();
-	if (width >= ViewerToolbar::GetMinimumWidth() && height >= MIN_WINDOW_HEIGHT &&
+	if (width >= Toolbar::GetMinimumWidth() && height >= MIN_WINDOW_HEIGHT &&
 		(width != settings_.windowWidth || height != settings_.windowHeight))
 	{
 		settings_.windowWidth = width;
@@ -490,7 +490,7 @@ void ViewerApplication::RememberWindowGeometry()
 	}
 }
 
-void ViewerApplication::Update()
+void Application::Update()
 {
 	RememberWindowGeometry();
 	titleBarTheme_.Update();
@@ -500,7 +500,7 @@ void ViewerApplication::Update()
 	});
 	if (openError_ != OpenError::None)
 	{
-		if (ViewerToolbar::IsErrorDialogDismissed())
+		if (Toolbar::IsErrorDialogDismissed())
 		{
 			const OpenError dismissedError = std::exchange(openError_, OpenError::None);
 			if (dismissedError != OpenError::FileDialog && loadSource_ == LoadSource::StartupArgument)
@@ -622,7 +622,7 @@ void ViewerApplication::Update()
 	camera_.Update(toolbarUpdate.pointerOverToolbar);
 }
 
-void ViewerApplication::Draw() const
+void Application::Draw() const
 {
 	BeginDrawing();
 	ClearBackground({ 28, 30, 36, 255 });
@@ -695,7 +695,7 @@ void ViewerApplication::Draw() const
 		{
 			message = "The file picker could not be opened.";
 		}
-		ViewerToolbar::DrawErrorDialog(message);
+		Toolbar::DrawErrorDialog(message);
 	}
 	else if (toolbar_.IsAboutOpen())
 	{

@@ -5,16 +5,16 @@
 
 struct WindowResizeHook;
 
-class ViewerWindow
+class Window
 {
 public:
 	using ResizeRenderCallback = void (*)(void*);
 
-	ViewerWindow();
-	~ViewerWindow();
+	Window();
+	~Window();
 
-	ViewerWindow(const ViewerWindow&) = delete;
-	ViewerWindow& operator=(const ViewerWindow&) = delete;
+	Window(const Window&) = delete;
+	Window& operator=(const Window&) = delete;
 
 	bool Initialize(int width, int height, std::optional<int> x, std::optional<int> y);
 	bool ShouldClose() const;

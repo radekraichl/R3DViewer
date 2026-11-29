@@ -1,6 +1,6 @@
 #include "SettingsStore.h"
 
-#include "ApplicationPaths.h"
+#include "../app/ApplicationPaths.h"
 #include "raylib.h"
 
 #include <algorithm>
@@ -102,9 +102,9 @@ namespace
 	}
 }
 
-ViewerSettings SettingsStore::Load() const
+Settings SettingsStore::Load() const
 {
-	ViewerSettings settings;
+	Settings settings;
 	std::filesystem::path path;
 	if (!GetSettingsPath(path) || !EnsureSettingsDirectory(path))
 	{
@@ -270,13 +270,13 @@ ViewerSettings SettingsStore::Load() const
 	if (file.bad())
 	{
 		TraceLog(LOG_WARNING, "Error while reading the R3DViewer settings file");
-		return ViewerSettings{};
+		return Settings{};
 	}
 	if (invalidShowFloor || invalidModelColor || invalidFloorColor ||
 		invalidRecentFilesCount)
 	{
 		TraceLog(LOG_WARNING, "Invalid viewer setting; using default settings");
-		return ViewerSettings{};
+		return Settings{};
 	}
 
 	if (settings.recentModelPaths.size() > settings.recentFilesCount)
@@ -287,7 +287,7 @@ ViewerSettings SettingsStore::Load() const
 	return settings;
 }
 
-bool SettingsStore::Save(const ViewerSettings& settings) const
+bool SettingsStore::Save(const Settings& settings) const
 {
 	std::filesystem::path path;
 	if (!GetSettingsPath(path) || !EnsureSettingsDirectory(path))

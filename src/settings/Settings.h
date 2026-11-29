@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Config.h"
+#include "../app/Config.h"
 
 #include "raylib.h"
 
@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-struct ViewerSettings
+struct Settings
 {
 	int windowWidth = DEFAULT_WINDOW_WIDTH;
 	int windowHeight = DEFAULT_WINDOW_HEIGHT;

@@ -1,5 +1,5 @@
 #include "Lighting.h"
-#include "Config.h"
+#include "../app/Config.h"
 
 #include "raymath.h"
 

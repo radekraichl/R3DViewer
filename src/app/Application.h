@@ -1,13 +1,13 @@
 #pragma once
 
-#include "CameraController.h"
-#include "Lighting.h"
-#include "SettingsStore.h"
-#include "ModelFileDialog.h"
-#include "ModelLoader.h"
-#include "ViewerToolbar.h"
-#include "ViewerWindow.h"
-#include "WindowsTitleBarTheme.h"
+#include "../scene/CameraController.h"
+#include "../scene/Lighting.h"
+#include "../settings/SettingsStore.h"
+#include "../window/ModelFileDialog.h"
+#include "../model/ModelLoader.h"
+#include "../toolbar/Toolbar.h"
+#include "../window/Window.h"
+#include "../window/WindowsTitleBarTheme.h"
 
 #include <filesystem>
 #include <chrono>
@@ -16,10 +16,10 @@
 #include <string>
 #include <vector>
 
-class ViewerApplication
+class Application
 {
 public:
-	~ViewerApplication();
+	~Application();
 
 	bool Initialize(const std::filesystem::path& startupPath = {});
 	bool ShouldClose() const;
@@ -42,15 +42,15 @@ private:
 	void RemoveRecentModel(const std::filesystem::path& path);
 	void RememberCurrentModel();
 
-	ViewerWindow window_;
+	Window window_;
 	SettingsStore settingsStore_;
-	ViewerSettings settings_;
+	Settings settings_;
 	ModelFileDialog modelFileDialog_;
 	std::filesystem::path modelPath_;
 	ModelLoader model_;
 	Lighting lighting_;
 	CameraController camera_;
-	ViewerToolbar toolbar_;
+	Toolbar toolbar_;
 	WindowsTitleBarTheme titleBarTheme_;
 	Font guiFont_{};
 	std::vector<std::filesystem::path> modelFiles_;

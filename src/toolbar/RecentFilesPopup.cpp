@@ -111,14 +111,18 @@ void RecentFilesPopup::Draw(Vector2 mousePosition, ToolbarDrawSettings) const
 			}
 		}
 
-		const float crossX = removeBounds.x + removeBounds.width * 0.5f;
-		const float crossY = removeBounds.y + removeBounds.height * 0.5f;
-		const float crossRadius = std::min(4.0f, removeBounds.width * 0.25f);
+		const int crossX = static_cast<int>(std::round(removeBounds.x + removeBounds.width * 0.5f - 0.5f));
+		const int crossY = static_cast<int>(std::round(removeBounds.y + removeBounds.height * 0.5f - 0.5f));
+		const int crossRadius = static_cast<int>(std::min(4.0f, removeBounds.width * 0.25f));
 		const Color crossColor = removeHovered ? Color{ 255, 130, 130, 255 } : RAYWHITE;
-		DrawLineEx({ crossX - crossRadius, crossY - crossRadius },
-			{ crossX + crossRadius, crossY + crossRadius }, 2.0f, crossColor);
-		DrawLineEx({ crossX - crossRadius, crossY + crossRadius },
-			{ crossX + crossRadius, crossY - crossRadius }, 2.0f, crossColor);
+		for (int row = -crossRadius; row <= crossRadius; ++row)
+		{
+			const int left = std::max(-crossRadius, row - 1);
+			const int right = std::min(crossRadius, row + 1);
+			const int width = right - left + 1;
+			DrawRectangle(crossX + left, crossY + row, width, 1, crossColor);
+			DrawRectangle(crossX - right, crossY + row, width, 1, crossColor);
+		}
 
 		const float textX = itemBounds.x + RecentRemoveWidth + RecentMenuPadding;
 		const float textWidth = itemBounds.width - RecentRemoveWidth - 2.0f * RecentMenuPadding;

@@ -17,7 +17,7 @@ struct Settings
 	std::optional<int> windowY;
 	bool showFloor = true;
 	Color modelColor = { 220, 220, 220, 255 };
-	Color floorColor = { 48, 52, 60, 255 };
+	Color floorColor = { 220, 220, 220, 255 };
 	float floorOpacity = DEFAULT_FLOOR_OPACITY;
 	float lightingBrightness = DEFAULT_LIGHTING_BRIGHTNESS;
 	float lightingAmbient = DEFAULT_LIGHTING_AMBIENT;

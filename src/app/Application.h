@@ -29,10 +29,9 @@ public:
 
 private:
 	void RememberWindowGeometry();
-	enum class LoadSource { Open, StartupArgument, LastModel, DefaultModel };
+	enum class LoadSource { Open, StartupArgument, LastModel };
 	enum class OpenError { None, Model, FileNotFound, FileDialog };
 	void StartInitialModelLoad();
-	void StartDefaultModelLoad();
 	void StartModelLoad(const std::filesystem::path& path, LoadSource source);
 	void CancelModelLoad();
 	void ClearModel();

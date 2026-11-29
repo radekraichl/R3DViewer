@@ -20,7 +20,7 @@ inline constexpr float VIEWPORT_NAVIGATION_ARROW_RADIUS = 14.0f; // pixels
 inline constexpr float MIN_CAMERA_ZOOM_DISTANCE = 0.1f;
 
 // floor
-inline constexpr float DEFAULT_FLOOR_OPACITY = 1.0f;
+inline constexpr float DEFAULT_FLOOR_OPACITY = 0.5f;
 
 // lighting
 inline constexpr float DEFAULT_LIGHTING_AMBIENT = 0.35f;

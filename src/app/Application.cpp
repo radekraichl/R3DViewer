@@ -15,6 +15,10 @@
 
 namespace
 {
+	constexpr int FloorGridSlices = 10;
+	constexpr float FloorGridSpacing = 0.25f;
+	constexpr float FloorGridSize = FloorGridSlices * FloorGridSpacing;
+
 	void DrawDuringWindowResize(void* context)
 	{
 		static_cast<Application*>(context)->Draw();
@@ -78,14 +82,12 @@ namespace
 
 	void DrawFloorGrid(const Color& color)
 	{
-		constexpr int GridSlices = 10;
-		constexpr float GridSpacing = 0.25f;
-		constexpr int HalfSlices = GridSlices / 2;
-		constexpr float GridExtent = HalfSlices * GridSpacing;
+		constexpr int HalfSlices = FloorGridSlices / 2;
+		constexpr float GridExtent = HalfSlices * FloorGridSpacing;
 
 		for (int slice = -HalfSlices; slice <= HalfSlices; ++slice)
 		{
-			const float offset = slice * GridSpacing;
+			const float offset = slice * FloorGridSpacing;
 			DrawLine3D({ offset, 0.0f, -GridExtent },
 				{ offset, 0.0f, GridExtent }, color);
 			DrawLine3D({ -GridExtent, 0.0f, offset },
@@ -118,7 +120,7 @@ bool Application::Initialize(const std::filesystem::path& startupPath)
 	}
 
 	const std::filesystem::path fontPath =
-		PathFromUtf8(GetApplicationDirectory()) / "font" /
+		PathFromUtf8(GetApplicationDirectory()) / "assets" / "font" /
 		"JetBrainsMono-Regular.ttf";
 	const std::string fontPathUtf8 = PathToUtf8(fontPath);
 
@@ -149,13 +151,13 @@ bool Application::Initialize(const std::filesystem::path& startupPath)
 	titleBarTheme_.Initialize();
 	ModelLoaderInternal::TrimGeometryCache();
 	RefreshRecentFiles();
-	toolbar_.SetShowFloor(true);
-	toolbar_.SetFloorControlEnabled(false);
+	toolbar_.SetShowFloor(settings_.showFloor);
 	if (!lighting_.Initialize())
 	{
 		return false;
 	}
 	window_.SetResizeRenderCallback(DrawDuringWindowResize, this);
+	camera_.Initialize({ 0.0f, 0.0f, 0.0f }, FloorGridSize);
 	if (startupPath.empty())
 	{
 		StartInitialModelLoad();
@@ -173,35 +175,16 @@ void Application::StartInitialModelLoad()
 	{
 		const std::filesystem::path lastModelPath =
 			PathFromUtf8(settings_.lastModelPath);
-		const auto defaultPath = PathFromUtf8(GetApplicationDirectory()) / "3d_benchy.stl";
-		if (lastModelPath.lexically_normal() != defaultPath.lexically_normal())
+		std::error_code error;
+		if (std::filesystem::is_regular_file(lastModelPath, error))
 		{
-			std::error_code error;
-			if (std::filesystem::is_regular_file(lastModelPath, error))
-			{
-				StartModelLoad(lastModelPath, LoadSource::LastModel);
-				return;
-			}
-			else if (error)
-			{
-				TraceLog(LOG_WARNING, "Unable to check the last opened model path");
-			}
+			StartModelLoad(lastModelPath, LoadSource::LastModel);
+			return;
 		}
-	}
-	StartDefaultModelLoad();
-}
-
-void Application::StartDefaultModelLoad()
-{
-	const auto path = PathFromUtf8(GetApplicationDirectory()) / "3d_benchy.stl";
-	std::error_code error;
-	if (std::filesystem::is_regular_file(path, error))
-	{
-		StartModelLoad(path, LoadSource::DefaultModel);
-	}
-	else
-	{
-		ClearModel();
+		if (error)
+		{
+			TraceLog(LOG_WARNING, "Unable to check the last opened model path");
+		}
 	}
 }
 
@@ -244,10 +227,6 @@ void Application::CancelModelLoad()
 	pendingModelStop_.request_stop();
 	canceledModels_.push_back(std::move(pendingModel_));
 	ClearModel();
-	if (loadSource_ != LoadSource::DefaultModel)
-	{
-		StartDefaultModelLoad();
-	}
 }
 
 void Application::ClearModel()
@@ -259,17 +238,17 @@ void Application::ClearModel()
 	currentModelIndex_ = 0;
 	hasPreviousModel_ = false;
 	hasNextModel_ = false;
-	toolbar_.SetFloorControlEnabled(false);
 	toolbar_.SetModelNavigationState(false, false);
 	toolbar_.SetModelMeshCounts(0, 0);
 	toolbar_.CloseRecentMenu();
-	camera_.Initialize({ 0.0f, 0.0f, 0.0f }, 1.0f);
+	camera_.Initialize({ 0.0f, 0.0f, 0.0f }, FloorGridSize);
 }
 
 void Application::FinishModelLoad(bool loaded)
 {
 	if (loaded)
 	{
+		const bool hadModel = modelLoaded_;
 		modelPath_ = pendingPath_;
 		modelLoaded_ = true;
 		Model& model = model_.GetModel();
@@ -282,9 +261,14 @@ void Application::FinishModelLoad(bool loaded)
 		}
 		toolbar_.SetModelMeshCounts(triangleCount, vertexCount);
 		lighting_.ApplyTo(model);
-		camera_.SetTarget(model_.GetCenter(), model_.GetSize());
-		toolbar_.SetFloorControlEnabled(true);
-		toolbar_.SetShowFloor(settings_.showFloor);
+		if (hadModel)
+		{
+			camera_.SetTarget(model_.GetCenter(), model_.GetSize());
+		}
+		else
+		{
+			camera_.Initialize(model_.GetCenter(), model_.GetSize());
+		}
 		RefreshModelFiles();
 		RememberCurrentModel();
 		toolbar_.CloseRecentMenu();
@@ -292,11 +276,6 @@ void Application::FinishModelLoad(bool loaded)
 	else if (loadSource_ == LoadSource::LastModel)
 	{
 		TraceLog(LOG_WARNING, "Unable to load the last opened model");
-		StartDefaultModelLoad();
-	}
-	else if (loadSource_ == LoadSource::DefaultModel)
-	{
-		TraceLog(LOG_WARNING, "No model found; starting with the floor only");
 		ClearModel();
 	}
 	else
@@ -330,7 +309,7 @@ void Application::RememberCurrentModel()
 		changed = true;
 	}
 
-	if (loadSource_ != LoadSource::LastModel && loadSource_ != LoadSource::DefaultModel)
+	if (loadSource_ != LoadSource::LastModel)
 	{
 		auto& recentPaths = settings_.recentModelPaths;
 		const std::vector<std::string> previousRecentPaths = recentPaths;
@@ -668,7 +647,7 @@ void Application::Draw() const
 	lighting_.SetCamera(camera, settings_.lightingAngleOffset, settings_.lightingElevationOffset);
 	lighting_.SetLevels(settings_.lightingBrightness, settings_.lightingAmbient);
 	BeginMode3D(camera);
-	if (settings_.floorOpacity > 0.0f && (!modelLoaded_ || toolbar_.ShouldDrawFloor()))
+	if (toolbar_.ShouldDrawFloor() && settings_.floorOpacity > 0.0f)
 	{
 		Color floorColor = settings_.floorColor;
 		floorColor.a = static_cast<unsigned char>(std::lround(255.0f * settings_.floorOpacity));

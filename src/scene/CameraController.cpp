@@ -23,12 +23,6 @@ namespace
 
 void CameraController::Initialize(const Vector3& modelCenter, float modelSize)
 {
-	if (initialized_)
-	{
-		SetTarget(modelCenter, modelSize);
-		return;
-	}
-
 	orbitCenter_ = modelCenter;
 	modelSize_ = std::max(modelSize, 0.1f);
 	camera_.fovy = 45.0f;
@@ -47,6 +41,9 @@ void CameraController::Initialize(const Vector3& modelCenter, float modelSize)
 	cameraPitch_ = defaultCameraPitch_;
 	cameraDistance_ = defaultCameraDistance_;
 	panOffset_ = defaultPanOffset_;
+	resetAnimationActive_ = false;
+	cameraDragging_ = false;
+	cameraPanning_ = false;
 	initialized_ = true;
 	UpdateCameraPose();
 }

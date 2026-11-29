@@ -198,13 +198,10 @@
     <ClInclude Include="src\window\WindowsTitleBarTheme.h" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="3d_benchy.stl">
+    <Content Include="assets\font\JetBrainsMono-Regular.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="font\JetBrainsMono-Regular.ttf">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="font\OFL.txt">
+    <Content Include="assets\font\OFL.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

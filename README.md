@@ -29,7 +29,7 @@ msbuild R3DViewer.slnx /m /p:Configuration=Debug /p:Platform=x64
 To open a model at startup, pass its path as the first argument.
 
 ```powershell
-.\x64\Debug\R3DViewer.exe ".\3d_benchy.stl"
+.\x64\Debug\R3DViewer.exe ".\path\to\model.stl"
 ```
 
 ## Controls
@@ -58,4 +58,4 @@ For questions or bug reports, contact [Radek by email](mailto:radekraichl@gmail.
 
 The application’s **About** dialog identifies the [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0), which permits noncommercial use, modification, and distribution under its terms.
 
-The bundled JetBrains Mono font has its own [SIL Open Font License](font/OFL.txt).
+The bundled JetBrains Mono font has its own [SIL Open Font License](assets/font/OFL.txt).

@@ -3,6 +3,7 @@
 #include "ToolbarLayout.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -12,6 +13,8 @@ namespace
 	constexpr float ColorGridCellSize = 16.0f;
 	constexpr float ColorGridCellGap = 2.0f;
 	constexpr float ColorGridCellPitch = ColorGridCellSize + ColorGridCellGap;
+	constexpr float MinSaturation = 0.08f;
+	constexpr float MaxSaturation = MinSaturation + 4.0f * (0.92f / 7.0f);
 	constexpr float PaletteHues[8] = { 0.0f, 30.0f, 60.0f, 120.0f,
 									  180.0f, 210.0f, 240.0f, 280.0f };
 
@@ -22,9 +25,8 @@ namespace
 			return { 220, 220, 220, 255 };
 		}
 
-		const float saturation = column == 0
-			? 0.08f
-			: 0.08f + static_cast<float>(column) * (0.92f / 7.0f);
+		const float saturation = std::lerp(MinSaturation, MaxSaturation,
+			static_cast<float>(column) / 7.0f);
 		Color color = ColorFromHSV(PaletteHues[row], saturation, 1.0f);
 		color.a = 255;
 		return color;
